@@ -39,6 +39,11 @@ export interface EfaLocationProperties {
     stopId?: string;
     areaNiveau?: string;
     downloads?: unknown;
+    /**
+     * Entfernung zum Suchmittelpunkt in Metern. Kommt **nur** bei der Umkreissuche
+     * (`XML_COORD_REQUEST`) mit, nicht bei der Ortssuche nach Namen.
+     */
+    distance?: number;
 }
 
 /**

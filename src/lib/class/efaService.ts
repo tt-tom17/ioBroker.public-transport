@@ -48,6 +48,13 @@ const EFA_REQUEST_TIMEZONE = 'Europe/Berlin';
 const EFA_MAX_DEPARTURE_RESULTS = 50;
 
 /**
+ * Umkreis in Metern, wenn die Abfrage keinen vorgibt. 1000 m ist der Wert, mit dem die
+ * Umkreissuche am 04.12.2026 gegen den VRR verifiziert wurde (sechs Treffer um Essen Hbf);
+ * er entspricht einer bequemen Gehstrecke und liefert in der Stadt eine überschaubare Liste.
+ */
+const EFA_DEFAULT_NEARBY_RADIUS = 1000;
+
+/**
  * Basis-URLs der unterstützten EFA-Verbünde, ausgewählt über den Profilnamen aus der
  * Adapter-Konfiguration (`efa:<profil>` im Dropdown des Admin-Tabs).
  *
@@ -118,7 +125,7 @@ export class EfaService extends BaseTransportService {
             journeys: (from, to, options) => this.requestJourneys(from, to, options),
             locations: (name, options) => this.requestLocations(name, options?.results),
             stop: (id, _options) => this.requestStop(id),
-            nearby: () => Promise.reject(new Error('The EFA backend does not support nearby searches.')),
+            nearby: (location, options) => this.requestNearby(location, options),
             // Pflichtmethode des Interfaces, die der Adapter nirgends aufruft. EFA kennt keine
             // Entsprechung, deshalb nur die eigene Uhrzeit statt einer erfundenen Serverangabe.
             serverInfo: () => Promise.resolve({ serverTime: new Date().toISOString() }),
@@ -322,6 +329,52 @@ export class EfaService extends BaseTransportService {
                 Number(b.isBest ?? false) - Number(a.isBest ?? false) || (b.matchQuality ?? 0) - (a.matchQuality ?? 0),
         );
         return locations.slice(0, results ?? 10).map(location => mapLocation(location));
+    }
+
+    /**
+     * Umkreissuche (`XML_COORD_REQUEST`).
+     *
+     * ⚠️ Der Kommentar, der hier früher stand („EFA does not support nearby searches"), war
+     * falsch – am 04.12.2026 gegen den VRR-Openservice gemessen: 1000 m um Essen Hbf liefern
+     * sechs Haltestellen, jede mit `properties.distance` in Metern, bereits nach Nähe sortiert.
+     *
+     * ⚠️ Die Koordinaten-Reihenfolge ist in Anfrage und Antwort **verdreht**: angefragt wird
+     * `<lon>:<lat>:WGS84[dd.ddddd]`, geantwortet wird `coord: [lat, lon]` (siehe efaMapper).
+     * Das ist die häufigste Fehlerquelle im EFA-Mapping – deshalb hier namentlich benannt.
+     *
+     * `inclFilter=1` schaltet die Filterung überhaupt erst ein; ohne diesen Schalter ignoriert
+     * der Server `type_1`/`radius_1` und liefert auch Adressen und POIs.
+     *
+     * @param location Suchmittelpunkt (hafas-client-Location mit Koordinaten)
+     * @param options Abfrageoptionen; `distance` ist der Umkreis in Metern, `results` die Obergrenze
+     */
+    private async requestNearby(
+        location: Hafas.Location,
+        options?: Hafas.NearByOptions,
+    ): Promise<ReadonlyArray<Hafas.Station | Hafas.Stop | Hafas.Location>> {
+        const { latitude, longitude } = location;
+        if (typeof latitude !== 'number' || typeof longitude !== 'number') {
+            throw new Error('EFA nearby search requires a location with latitude and longitude.');
+        }
+        const results = options?.results ?? 10;
+        const response = await this.request<EfaStopFinderResponse>('XML_COORD_REQUEST', {
+            coord: `${longitude}:${latitude}:WGS84[dd.ddddd]`,
+            type_1: 'STOP',
+            radius_1: String(options?.distance ?? EFA_DEFAULT_NEARBY_RADIUS),
+            max_1: String(results),
+            inclFilter: '1',
+        });
+        const locations = response.locations ?? [];
+        this.checkSystemMessages(response.systemMessages, locations.length > 0);
+
+        return locations.slice(0, results).map(entry => {
+            const mapped = mapLocation(entry);
+            // Die Entfernung steckt bei EFA in `properties.distance` und hat im hafas-Format
+            // keinen Platz im Mapper – sie wird deshalb hier angehängt, nicht im efaMapper,
+            // der auch von der Ortssuche ohne Umkreis benutzt wird.
+            const distance = entry.properties?.distance;
+            return typeof distance === 'number' ? { ...mapped, distance } : mapped;
+        });
     }
 
     /**
