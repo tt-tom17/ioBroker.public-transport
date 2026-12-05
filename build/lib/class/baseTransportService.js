@@ -21,6 +21,7 @@ __export(baseTransportService_exports, {
   BaseTransportService: () => BaseTransportService
 });
 module.exports = __toCommonJS(baseTransportService_exports);
+var import_geo = require("../tools/geo");
 const TRANSPORT_MAX_RETRIES = 2;
 const TRANSPORT_RETRY_DELAY_MS = 500;
 const TRANSPORT_REQUEST_TIMEOUT_MS = 3e4;
@@ -238,6 +239,30 @@ class BaseTransportService {
    */
   async getStop(stationId, options) {
     return this.call((client) => client.stop(stationId, options));
+  }
+  /**
+   * Haltestellen im Umkreis eines Punktes, aufsteigend nach Entfernung.
+   *
+   * Die Entfernung wird hier für ALLE Backends einheitlich nachgezogen: HAFAS und EFA liefern
+   * sie mit, MOTIS und TRIAS nur Koordinaten (am 04.12.2026 gegen die echten Server gemessen).
+   * {@link withDistances} rechnet deshalb nur das Fehlende nach, überschreibt keinen
+   * Serverwert, sortiert aber immer – ein Backend darf seine Treffer also in beliebiger
+   * Reihenfolge liefern.
+   *
+   * `options.distance` wird zusätzlich **clientseitig durchgesetzt**. Grund: Der Umkreis ist
+   * für die Server eine Bitte, keine Zusage – die Transitous-Instanz liefert bei `radius >= 300`
+   * nachweislich Haltestellen aus 1325 km Entfernung mit (Serverfehler, gemessen am 04.12.2026
+   * an fünf Stationen, immer dieselben zwei Haltestellen in Andorra). Ein Umkreisfeld, das den
+   * Umkreis nicht einhält, wäre für den Anwender schlimmer als keines.
+   *
+   * @param latitude Breite des Suchmittelpunkts in Grad
+   * @param longitude Länge des Suchmittelpunkts in Grad
+   * @param options optionale Abfrageoptionen (`results`, `distance` in Metern)
+   */
+  async getNearby(latitude, longitude, options) {
+    const results = await this.call((client) => client.nearby({ type: "location", latitude, longitude }, options));
+    const sorted = (0, import_geo.withDistances)([...results], latitude, longitude, options == null ? void 0 : options.distance);
+    return (options == null ? void 0 : options.results) !== void 0 ? sorted.slice(0, options.results) : sorted;
   }
   /**
    * Filtert Abfahrten auf die in der Konfiguration aktivierten Produkte.
