@@ -13,6 +13,7 @@
  */
 import type * as Hafas from 'hafas-client';
 import type { PublicTransport } from '../../main';
+import { withDistances } from '../tools/geo';
 import type { ITransportService } from '../types/transportService';
 
 /**
@@ -305,6 +306,35 @@ export abstract class BaseTransportService implements ITransportService {
         options?: Hafas.StopOptions,
     ): Promise<Hafas.Station | Hafas.Stop | Hafas.Location> {
         return this.call(client => client.stop(stationId, options));
+    }
+
+    /**
+     * Haltestellen im Umkreis eines Punktes, aufsteigend nach Entfernung.
+     *
+     * Die Entfernung wird hier für ALLE Backends einheitlich nachgezogen: HAFAS und EFA liefern
+     * sie mit, MOTIS und TRIAS nur Koordinaten (am 04.12.2026 gegen die echten Server gemessen).
+     * {@link withDistances} rechnet deshalb nur das Fehlende nach, überschreibt keinen
+     * Serverwert, sortiert aber immer – ein Backend darf seine Treffer also in beliebiger
+     * Reihenfolge liefern.
+     *
+     * `options.distance` wird zusätzlich **clientseitig durchgesetzt**. Grund: Der Umkreis ist
+     * für die Server eine Bitte, keine Zusage – die Transitous-Instanz liefert bei `radius >= 300`
+     * nachweislich Haltestellen aus 1325 km Entfernung mit (Serverfehler, gemessen am 04.12.2026
+     * an fünf Stationen, immer dieselben zwei Haltestellen in Andorra). Ein Umkreisfeld, das den
+     * Umkreis nicht einhält, wäre für den Anwender schlimmer als keines.
+     *
+     * @param latitude Breite des Suchmittelpunkts in Grad
+     * @param longitude Länge des Suchmittelpunkts in Grad
+     * @param options optionale Abfrageoptionen (`results`, `distance` in Metern)
+     */
+    async getNearby(
+        latitude: number,
+        longitude: number,
+        options?: Hafas.NearByOptions,
+    ): Promise<ReadonlyArray<Hafas.Station | Hafas.Stop | Hafas.Location>> {
+        const results = await this.call(client => client.nearby({ type: 'location', latitude, longitude }, options));
+        const sorted = withDistances([...results], latitude, longitude, options?.distance);
+        return options?.results !== undefined ? sorted.slice(0, options.results) : sorted;
     }
 
     /**

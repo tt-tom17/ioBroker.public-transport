@@ -26,11 +26,11 @@ const __mfImport = (src) =>
 
 
 (async () => {
-  const __mfHostInit = await __mfImport("./hostInit-gAfdHiLo.js");
+  const __mfHostInit = await __mfImport("./hostInit-DmA4pNm_.js");
   await __mfHostInit.__tla;
   const { initHost } = __mfHostInit;
   await initHost();
   if (__mfModuleCache.pendingShareLoads) {
     await Promise.all(__mfModuleCache.pendingShareLoads);
   }
-})().then(() => __mfImport("./index-CX45Gfgg.js"));
+})().then(() => __mfImport("./index-BkJnwanC.js"));

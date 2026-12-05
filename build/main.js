@@ -43,6 +43,8 @@ var import_motisService = require("./lib/class/motisService");
 var import_station = require("./lib/class/station");
 var import_library = require("./lib/tools/library");
 const OBJECTS_WARN_LIMIT_MIN = 5e3;
+const NEARBY_DEFAULT_RADIUS = 1e3;
+const NEARBY_DEFAULT_RESULTS = 20;
 class PublicTransport extends utils.Adapter {
   library;
   unload = false;
@@ -251,7 +253,35 @@ class PublicTransport extends utils.Adapter {
    *
    *  @param obj iobroker.message
    */
+  /**
+   * Bringt einen Treffer der Stations- oder Umkreissuche in die Form, die die Admin-UI
+   * erwartet.
+   *
+   * Beide Suchen liefern dieselben Objekte, deshalb formatieren sie auch gleich – nur die
+   * Umkreissuche setzt zusätzlich `distance`. Bei der Namenssuche fehlt das Feld, und die UI
+   * blendet die Entfernungsspalte dann aus.
+   *
+   * @param location Ein Treffer aus `getLocations()` oder `getNearby()`
+   */
+  formatLocationForUi(location) {
+    var _a, _b, _c, _d;
+    const asStop = location;
+    const asLocation = location;
+    const latitude = (_b = (_a = asStop.location) == null ? void 0 : _a.latitude) != null ? _b : asLocation.latitude;
+    const longitude = (_d = (_c = asStop.location) == null ? void 0 : _c.longitude) != null ? _d : asLocation.longitude;
+    return {
+      id: location.id,
+      name: location.name,
+      type: location.type,
+      location: latitude !== void 0 && longitude !== void 0 ? { latitude, longitude } : void 0,
+      products: location.products,
+      distance: location.distance,
+      service: this.config.serviceType || "unknown",
+      profile: this.config.profile || "unknown"
+    };
+  }
   async onMessage(obj) {
+    var _a, _b;
     if (typeof obj !== "object" || !obj.command) {
       return;
     }
@@ -268,7 +298,64 @@ class PublicTransport extends utils.Adapter {
       }
       return;
     }
+    if (obj.command === "getSystemLocation") {
+      let coords = null;
+      try {
+        const config = await this.getForeignObjectAsync("system.config");
+        const latitude = Number((_a = config == null ? void 0 : config.common) == null ? void 0 : _a.latitude);
+        const longitude = Number((_b = config == null ? void 0 : config.common) == null ? void 0 : _b.longitude);
+        if (Number.isFinite(latitude) && Number.isFinite(longitude) && (latitude !== 0 || longitude !== 0)) {
+          coords = { latitude, longitude };
+        }
+      } catch (error) {
+        this.log.warn(`Could not read system location. Error message: ${error.message}`);
+      }
+      if (obj.callback) {
+        this.sendTo(obj.from, obj.command, coords, obj.callback);
+      }
+      return;
+    }
     if (obj.message) {
+      if (obj.command === "nearby") {
+        try {
+          const message = obj.message;
+          const latitude = Number(message.latitude);
+          const longitude = Number(message.longitude);
+          if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+            if (obj.callback) {
+              this.sendTo(obj.from, obj.command, { error: "Invalid coordinates" }, obj.callback);
+            }
+            return;
+          }
+          if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+            if (obj.callback) {
+              this.sendTo(obj.from, obj.command, { error: "Coordinates out of range" }, obj.callback);
+            }
+            return;
+          }
+          const radius = Number(message.radius);
+          const results = Number(message.results);
+          const options = {
+            distance: Number.isFinite(radius) && radius > 0 ? radius : NEARBY_DEFAULT_RADIUS,
+            results: Number.isFinite(results) && results > 0 ? results : NEARBY_DEFAULT_RESULTS
+          };
+          const found = await this.getActiveService().getNearby(latitude, longitude, options);
+          if (obj.callback) {
+            this.sendTo(
+              obj.from,
+              obj.command,
+              found.map((entry) => this.formatLocationForUi(entry)),
+              obj.callback
+            );
+          }
+        } catch (error) {
+          this.log.error(`Nearby search failed. Error message: ${error.message}`);
+          if (obj.callback) {
+            this.sendTo(obj.from, obj.command, { error: error.message }, obj.callback);
+          }
+        }
+        return;
+      }
       if (obj.command === "location") {
         try {
           const message = obj.message;
@@ -280,18 +367,7 @@ class PublicTransport extends utils.Adapter {
             return;
           }
           const results = await this.getActiveService().getLocations(query, { results: 20 });
-          const stations = results.map((location) => ({
-            id: location.id,
-            name: location.name,
-            type: location.type,
-            location: location.location ? {
-              latitude: location.location.latitude,
-              longitude: location.location.longitude
-            } : void 0,
-            products: location.products,
-            service: this.config.serviceType || "unknown",
-            profile: this.config.profile || "unknown"
-          }));
+          const stations = results.map((location) => this.formatLocationForUi(location));
           if (obj.callback) {
             this.sendTo(obj.from, obj.command, stations, obj.callback);
           }

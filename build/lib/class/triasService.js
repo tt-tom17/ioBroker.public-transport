@@ -33,6 +33,7 @@ const NS_TRIAS = "http://www.vdv.de/trias";
 const NS_SIRI = "http://www.siri.org.uk/siri";
 const MAX_DEPARTURE_RESULTS = 50;
 const DEFAULT_JOURNEY_RESULTS = 5;
+const TRIAS_DEFAULT_NEARBY_RADIUS = 1e3;
 class TriasService extends import_baseTransportService.BaseTransportService {
   /** Profilname des Netzes, z. B. `bw`. Bestimmt die Basis-URL, s. {@link TRIAS_NETWORKS}. */
   profile;
@@ -115,7 +116,7 @@ class TriasService extends import_baseTransportService.BaseTransportService {
       journeys: (from, to, options) => this.requestJourneys(from, to, options),
       locations: (name, options) => this.requestLocations(name, options == null ? void 0 : options.results),
       stop: (id) => this.requestStop(this.toStation(id).id),
-      nearby: () => Promise.reject(new Error("The TRIAS backend does not support nearby searches.")),
+      nearby: (location, options) => this.requestNearby(location, options),
       // Pflichtmethode des Interfaces, die der Adapter nirgends aufruft. TRIAS kennt keine
       // Entsprechung, deshalb die eigene Uhrzeit statt einer erfundenen Serverangabe.
       serverInfo: () => Promise.resolve({ serverTime: (/* @__PURE__ */ new Date()).toISOString() })
@@ -371,6 +372,39 @@ class TriasService extends import_baseTransportService.BaseTransportService {
     );
     const payload = (_c = (_b = (_a = response.Trias) == null ? void 0 : _a.ServiceDelivery) == null ? void 0 : _b.DeliveryPayload) == null ? void 0 : _c.LocationInformationResponse;
     const found = (_d = payload == null ? void 0 : payload.LocationResult) != null ? _d : [];
+    this.checkError(payload == null ? void 0 : payload.ErrorMessage, found.length > 0);
+    return found.slice(0, results).map(import_triasMapper.mapLocation);
+  }
+  /**
+   * Umkreissuche über eine `GeoRestriction` im `LocationInformationRequest`.
+   *
+   * ⚠️ Der Kommentar, der hier früher stand („TRIAS does not support nearby searches"), war
+   * falsch – am 04.12.2026 gegen die NVBW-Instanz gemessen: 1000 m um Ulm Hbf liefern sechs
+   * Haltestellen (Hauptbahnhof, ZOB, Theater, …), aufsteigend nach Entfernung.
+   *
+   * ⚠️ Anders als EFA liefert TRIAS **kein** `Distance`-Feld – in der gemessenen Antwort waren
+   * null davon enthalten, aber zu jeder Haltestelle eine `GeoPosition`. Die Entfernung rechnet
+   * deshalb {@link ../class/baseTransportService#getNearby} aus den Koordinaten nach.
+   *
+   * Reihenfolge der Koordinaten beachten: TRIAS erwartet `Longitude` **vor** `Latitude`.
+   *
+   * @param location Suchmittelpunkt (hafas-client-Location mit Koordinaten)
+   * @param options Abfrageoptionen; `distance` ist der Umkreis in Metern, `results` die Obergrenze
+   */
+  async requestNearby(location, options) {
+    var _a, _b, _c, _d, _e, _f;
+    const { latitude, longitude } = location;
+    if (typeof latitude !== "number" || typeof longitude !== "number") {
+      throw new Error("TRIAS nearby search requires a location with latitude and longitude.");
+    }
+    const results = (_a = options == null ? void 0 : options.results) != null ? _a : 10;
+    const radius = (_b = options == null ? void 0 : options.distance) != null ? _b : TRIAS_DEFAULT_NEARBY_RADIUS;
+    const response = await this.request(
+      "nearby",
+      `<LocationInformationRequest><InitialInput><GeoRestriction><Circle><Center><Longitude>${longitude}</Longitude><Latitude>${latitude}</Latitude></Center><Radius>${Math.round(radius)}</Radius></Circle></GeoRestriction></InitialInput><Restrictions><Type>stop</Type><NumberOfResults>${results}</NumberOfResults></Restrictions></LocationInformationRequest>`
+    );
+    const payload = (_e = (_d = (_c = response.Trias) == null ? void 0 : _c.ServiceDelivery) == null ? void 0 : _d.DeliveryPayload) == null ? void 0 : _e.LocationInformationResponse;
+    const found = (_f = payload == null ? void 0 : payload.LocationResult) != null ? _f : [];
     this.checkError(payload == null ? void 0 : payload.ErrorMessage, found.length > 0);
     return found.slice(0, results).map(import_triasMapper.mapLocation);
   }

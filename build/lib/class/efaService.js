@@ -27,6 +27,7 @@ const EFA_INTERFACE_VERSION = "10.4.18.18";
 const EFA_HARMLESS_MESSAGE_CODE = -8011;
 const EFA_REQUEST_TIMEZONE = "Europe/Berlin";
 const EFA_MAX_DEPARTURE_RESULTS = 50;
+const EFA_DEFAULT_NEARBY_RADIUS = 1e3;
 const EFA_NETWORKS = {
   /** Verkehrsverbund Rhein-Ruhr – Open Service API, registrierungsfrei nutzbar. */
   vrr: "https://openservice.vrr.de/openservice"
@@ -81,7 +82,7 @@ class EfaService extends import_baseTransportService.BaseTransportService {
       journeys: (from, to, options) => this.requestJourneys(from, to, options),
       locations: (name, options) => this.requestLocations(name, options == null ? void 0 : options.results),
       stop: (id, _options) => this.requestStop(id),
-      nearby: () => Promise.reject(new Error("The EFA backend does not support nearby searches.")),
+      nearby: (location, options) => this.requestNearby(location, options),
       // Pflichtmethode des Interfaces, die der Adapter nirgends aufruft. EFA kennt keine
       // Entsprechung, deshalb nur die eigene Uhrzeit statt einer erfundenen Serverangabe.
       serverInfo: () => Promise.resolve({ serverTime: (/* @__PURE__ */ new Date()).toISOString() })
@@ -271,6 +272,46 @@ class EfaService extends import_baseTransportService.BaseTransportService {
       }
     );
     return locations.slice(0, results != null ? results : 10).map((location) => (0, import_efaMapper.mapLocation)(location));
+  }
+  /**
+   * Umkreissuche (`XML_COORD_REQUEST`).
+   *
+   * ⚠️ Der Kommentar, der hier früher stand („EFA does not support nearby searches"), war
+   * falsch – am 04.12.2026 gegen den VRR-Openservice gemessen: 1000 m um Essen Hbf liefern
+   * sechs Haltestellen, jede mit `properties.distance` in Metern, bereits nach Nähe sortiert.
+   *
+   * ⚠️ Die Koordinaten-Reihenfolge ist in Anfrage und Antwort **verdreht**: angefragt wird
+   * `<lon>:<lat>:WGS84[dd.ddddd]`, geantwortet wird `coord: [lat, lon]` (siehe efaMapper).
+   * Das ist die häufigste Fehlerquelle im EFA-Mapping – deshalb hier namentlich benannt.
+   *
+   * `inclFilter=1` schaltet die Filterung überhaupt erst ein; ohne diesen Schalter ignoriert
+   * der Server `type_1`/`radius_1` und liefert auch Adressen und POIs.
+   *
+   * @param location Suchmittelpunkt (hafas-client-Location mit Koordinaten)
+   * @param options Abfrageoptionen; `distance` ist der Umkreis in Metern, `results` die Obergrenze
+   */
+  async requestNearby(location, options) {
+    var _a, _b, _c;
+    const { latitude, longitude } = location;
+    if (typeof latitude !== "number" || typeof longitude !== "number") {
+      throw new Error("EFA nearby search requires a location with latitude and longitude.");
+    }
+    const results = (_a = options == null ? void 0 : options.results) != null ? _a : 10;
+    const response = await this.request("XML_COORD_REQUEST", {
+      coord: `${longitude}:${latitude}:WGS84[dd.ddddd]`,
+      type_1: "STOP",
+      radius_1: String((_b = options == null ? void 0 : options.distance) != null ? _b : EFA_DEFAULT_NEARBY_RADIUS),
+      max_1: String(results),
+      inclFilter: "1"
+    });
+    const locations = (_c = response.locations) != null ? _c : [];
+    this.checkSystemMessages(response.systemMessages, locations.length > 0);
+    return locations.slice(0, results).map((entry) => {
+      var _a2;
+      const mapped = (0, import_efaMapper.mapLocation)(entry);
+      const distance = (_a2 = entry.properties) == null ? void 0 : _a2.distance;
+      return typeof distance === "number" ? { ...mapped, distance } : mapped;
+    });
   }
   /**
    * Details zu einer Station. EFA hat dafür keinen eigenen Request – die Ortssuche mit der

@@ -40,6 +40,9 @@ The queries themselves are built with open-source clients: [hafas-client](https:
 	### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (tt-tom17) station search: new "Nearby" tab - find stops around a point on a map instead of typing a stop name
+* (tt-tom17) station search: the map accepts a click to set the centre, carries a place search and is pre-filled with the location from the ioBroker system settings; the radius is adjustable and every result shows its distance
+* (tt-tom17) the radius search works with all four services (HAFAS, MOTIS, EFA and TRIAS)
 * (tt-tom17) dependencies updated
 
 ### 1.5.1 (2026-11-14)

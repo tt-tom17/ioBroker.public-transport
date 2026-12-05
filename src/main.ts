@@ -10,9 +10,19 @@ import { MotisService } from './lib/class/motisService';
 import { StationRequest } from './lib/class/station';
 import { Library } from './lib/tools/library';
 import type { ITransportService } from './lib/types/transportService';
+import type * as Hafas from 'hafas-client';
 
 /** Mindestwert für die Objektanzahl-Warnschwelle (objectsWarnLimit) */
 const OBJECTS_WARN_LIMIT_MIN = 5000;
+
+/**
+ * Umkreis in Metern, wenn die Admin-UI keinen mitschickt. Passt zu den Backend-Vorgaben
+ * (EFA/TRIAS/MOTIS verwenden denselben Wert) und liefert in der Stadt eine überschaubare Liste.
+ */
+const NEARBY_DEFAULT_RADIUS = 1000;
+
+/** Trefferzahl der Umkreissuche, wenn die Admin-UI keine mitschickt. */
+const NEARBY_DEFAULT_RESULTS = 20;
 
 export class PublicTransport extends utils.Adapter {
     library: Library;
@@ -271,6 +281,35 @@ export class PublicTransport extends utils.Adapter {
      *
      *  @param obj iobroker.message
      */
+    /**
+     * Bringt einen Treffer der Stations- oder Umkreissuche in die Form, die die Admin-UI
+     * erwartet.
+     *
+     * Beide Suchen liefern dieselben Objekte, deshalb formatieren sie auch gleich – nur die
+     * Umkreissuche setzt zusätzlich `distance`. Bei der Namenssuche fehlt das Feld, und die UI
+     * blendet die Entfernungsspalte dann aus.
+     *
+     * @param location Ein Treffer aus `getLocations()` oder `getNearby()`
+     */
+    private formatLocationForUi(location: Hafas.Station | Hafas.Stop | Hafas.Location): Record<string, unknown> {
+        // `location` (Koordinaten) hängt bei Stop/Station in einem Unterobjekt, bei einer
+        // hafas-Location direkt am Objekt – beide Fälle müssen in der UI ankommen.
+        const asStop = location as Hafas.Stop;
+        const asLocation = location as Hafas.Location;
+        const latitude = asStop.location?.latitude ?? asLocation.latitude;
+        const longitude = asStop.location?.longitude ?? asLocation.longitude;
+        return {
+            id: location.id,
+            name: location.name,
+            type: location.type,
+            location: latitude !== undefined && longitude !== undefined ? { latitude, longitude } : undefined,
+            products: (location as Hafas.Stop).products,
+            distance: (location as Hafas.Location).distance,
+            service: this.config.serviceType || 'unknown',
+            profile: this.config.profile || 'unknown',
+        };
+    }
+
     private async onMessage(obj: ioBroker.Message): Promise<void> {
         if (typeof obj !== 'object' || !obj.command) {
             return;
@@ -291,7 +330,82 @@ export class PublicTransport extends utils.Adapter {
             return;
         }
 
+        // Standort aus der ioBroker-Systemkonfiguration, um die Felder der Umkreissuche
+        // vorzubelegen. Der Anwender hat ihn dort bereits einmal eingetragen; ihn in der
+        // Stationssuche erneut abzutippen wäre eine vermeidbare Zumutung.
+        if (obj.command === 'getSystemLocation') {
+            let coords: { latitude: number; longitude: number } | null = null;
+            try {
+                const config = await this.getForeignObjectAsync('system.config');
+                const latitude = Number(config?.common?.latitude);
+                const longitude = Number(config?.common?.longitude);
+                // 0/0 ist der Atlantik südlich von Ghana und in der Praxis immer ein leeres
+                // Feld, kein Standort – deshalb als "nicht gesetzt" behandeln.
+                if (Number.isFinite(latitude) && Number.isFinite(longitude) && (latitude !== 0 || longitude !== 0)) {
+                    coords = { latitude, longitude };
+                }
+            } catch (error) {
+                this.log.warn(`Could not read system location. Error message: ${(error as Error).message}`);
+            }
+            if (obj.callback) {
+                this.sendTo(obj.from, obj.command, coords, obj.callback);
+            }
+            return;
+        }
+
         if (obj.message) {
+            // Umkreissuche für die Admin-UI. Alle vier Backends können das, aber keines gleich:
+            // HAFAS über den Client, EFA/TRIAS/MOTIS über eine eigene Umsetzung im jeweiligen
+            // Service. Hier ist davon nichts zu sehen – getNearby() vereinheitlicht es.
+            if (obj.command === 'nearby') {
+                try {
+                    const message = obj.message as {
+                        latitude?: number | string;
+                        longitude?: number | string;
+                        radius?: number | string;
+                        results?: number | string;
+                    };
+                    const latitude = Number(message.latitude);
+                    const longitude = Number(message.longitude);
+                    // Komma-Dezimaltrennzeichen und leere Felder landen hier als NaN.
+                    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+                        if (obj.callback) {
+                            this.sendTo(obj.from, obj.command, { error: 'Invalid coordinates' }, obj.callback);
+                        }
+                        return;
+                    }
+                    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+                        if (obj.callback) {
+                            this.sendTo(obj.from, obj.command, { error: 'Coordinates out of range' }, obj.callback);
+                        }
+                        return;
+                    }
+
+                    const radius = Number(message.radius);
+                    const results = Number(message.results);
+                    const options = {
+                        distance: Number.isFinite(radius) && radius > 0 ? radius : NEARBY_DEFAULT_RADIUS,
+                        results: Number.isFinite(results) && results > 0 ? results : NEARBY_DEFAULT_RESULTS,
+                    };
+
+                    const found = await this.getActiveService().getNearby(latitude, longitude, options);
+                    if (obj.callback) {
+                        this.sendTo(
+                            obj.from,
+                            obj.command,
+                            found.map(entry => this.formatLocationForUi(entry)),
+                            obj.callback,
+                        );
+                    }
+                } catch (error) {
+                    this.log.error(`Nearby search failed. Error message: ${(error as Error).message}`);
+                    if (obj.callback) {
+                        this.sendTo(obj.from, obj.command, { error: (error as Error).message }, obj.callback);
+                    }
+                }
+                return;
+            }
+
             if (obj.command === 'location') {
                 // Stationssuche für Admin-UI (nutzt den aktiven Transport-Service)
                 try {
@@ -308,20 +422,7 @@ export class PublicTransport extends utils.Adapter {
                     const results = await this.getActiveService().getLocations(query, { results: 20 });
 
                     // Formatiere Ergebnisse für die UI
-                    const stations = results.map((location: any) => ({
-                        id: location.id,
-                        name: location.name,
-                        type: location.type,
-                        location: location.location
-                            ? {
-                                  latitude: location.location.latitude,
-                                  longitude: location.location.longitude,
-                              }
-                            : undefined,
-                        products: location.products,
-                        service: this.config.serviceType || 'unknown',
-                        profile: this.config.profile || 'unknown',
-                    }));
+                    const stations = results.map(location => this.formatLocationForUi(location));
 
                     if (obj.callback) {
                         this.sendTo(obj.from, obj.command, stations, obj.callback);
