@@ -20,6 +20,7 @@ import {
     Typography,
 } from '@mui/material';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import NearbyMap from './NearbyMap';
 import { normalizeProducts, productConfig, type Products } from './Products';
 
 export interface Station {
@@ -185,55 +186,116 @@ const StationSearch: React.FC<StationSearchProps> = ({ oContext, onStationSelect
     );
 
     /**
-     * Umkreissuche. Anders als die Namenssuche läuft sie NICHT automatisch: Koordinaten tippt
-     * man stellenweise, und jede Zwischenstufe („50.9", „50.95" …) wäre eine eigene Abfrage an
-     * das Backend.
+     * Umkreissuche.
+     *
+     * `coords` übergibt der Kartenklick mit, weil `setLatitude()`/`setLongitude()` erst zum
+     * nächsten Render wirken – ohne die Parameter würde direkt nach dem Klick noch mit dem
+     * vorigen Mittelpunkt gesucht. Ohne `coords` (Suchknopf) gelten die Eingabefelder.
+     *
+     * Beim Tippen in die Felder läuft sie bewusst NICHT automatisch: Koordinaten tippt man
+     * stellenweise, und jede Zwischenstufe („50.9", „50.95" …) wäre eine eigene Backend-Abfrage.
+     *
+     * @param coords Optionaler Mittelpunkt, der die Eingabefelder übergeht
      */
-    const searchNearby = useCallback(async (): Promise<void> => {
-        // Komma als Dezimaltrennzeichen ist in deutschen Eingaben die Regel, `Number()` kann es
-        // nicht – deshalb hier umsetzen, statt den Anwender zu korrigieren.
-        const lat = Number(latitude.trim().replace(',', '.'));
-        const lon = Number(longitude.trim().replace(',', '.'));
-        const rad = Number(radius.trim().replace(',', '.'));
+    const searchNearby = useCallback(
+        async (coords?: { latitude: number; longitude: number }): Promise<void> => {
+            // Komma als Dezimaltrennzeichen ist in deutschen Eingaben die Regel, `Number()` kann es
+            // nicht – deshalb hier umsetzen, statt den Anwender zu korrigieren.
+            const lat = coords ? coords.latitude : Number(latitude.trim().replace(',', '.'));
+            const lon = coords ? coords.longitude : Number(longitude.trim().replace(',', '.'));
+            const rad = Number(radius.trim().replace(',', '.'));
 
-        if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-            setStations([]);
-            setError(I18n.t('stationSearch_invalid_coords'));
-            setSearched(true);
-            return;
-        }
-
-        setLoading(true);
-        setError(null);
-        setSearched(true);
-        try {
-            const result = await oContext.socket.sendTo(`${oContext.adapterName}.${oContext.instance}`, 'nearby', {
-                latitude: lat,
-                longitude: lon,
-                radius: Number.isFinite(rad) && rad > 0 ? rad : undefined,
-            });
-
-            if (result && Array.isArray(result)) {
-                const normalized = result.map((station: Station) => ({
-                    ...station,
-                    products: normalizeProducts(station.products as Record<string, boolean>),
-                }));
-                setStations(normalized);
-                setLoading(false);
-            } else {
+            if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
                 setStations([]);
+                setError(I18n.t('stationSearch_invalid_coords'));
+                setSearched(true);
+                return;
+            }
+
+            setLoading(true);
+            setError(null);
+            setSearched(true);
+            try {
+                const result = await oContext.socket.sendTo(`${oContext.adapterName}.${oContext.instance}`, 'nearby', {
+                    latitude: lat,
+                    longitude: lon,
+                    radius: Number.isFinite(rad) && rad > 0 ? rad : undefined,
+                });
+
+                if (result && Array.isArray(result)) {
+                    const normalized = result.map((station: Station) => ({
+                        ...station,
+                        products: normalizeProducts(station.products as Record<string, boolean>),
+                    }));
+                    setStations(normalized);
+                    setLoading(false);
+                } else {
+                    setStations([]);
+                    setLoading(false);
+                    // Der Adapter antwortet im Fehlerfall mit `{ error: … }`. Diese Meldung ist für
+                    // den Anwender aussagekräftiger als ein pauschales „keine Treffer".
+                    const message = (result as { error?: string } | null)?.error;
+                    setError(message ?? I18n.t('stationSearch_no_results_found'));
+                }
+            } catch (err) {
+                console.error('Nearby search error:', err);
                 setLoading(false);
-                // Der Adapter antwortet im Fehlerfall mit `{ error: … }`. Diese Meldung ist für
-                // den Anwender aussagekräftiger als ein pauschales „keine Treffer".
-                const message = (result as { error?: string } | null)?.error;
-                setError(message ?? I18n.t('stationSearch_no_results_found'));
+                setError(I18n.t('stationSearch_error').replace('%s', err instanceof Error ? err.message : String(err)));
+            }
+        },
+        [oContext, latitude, longitude, radius],
+    );
+
+    /**
+     * Klick in die Karte (oder Treffer der Ortssuche in der Karte): Mittelpunkt übernehmen und
+     * gleich suchen. Sechs Nachkommastellen sind ca. 10 cm – mehr wäre Scheingenauigkeit.
+     *
+     * @param lat Breite des angeklickten Punktes
+     * @param lon Länge des angeklickten Punktes
+     */
+    const handleMapCenterChange = useCallback(
+        (lat: number, lon: number): void => {
+            setLatitude(lat.toFixed(6));
+            setLongitude(lon.toFixed(6));
+            setSelectedStation(null);
+            void searchNearby({ latitude: lat, longitude: lon });
+        },
+        [searchNearby],
+    );
+
+    /** Standort aus der ioBroker-Systemkonfiguration (erneut) in die Felder holen. */
+    const applySystemLocation = useCallback(async (): Promise<void> => {
+        try {
+            const result: { latitude?: number; longitude?: number } | null = await oContext.socket.sendTo(
+                `${oContext.adapterName}.${oContext.instance}`,
+                'getSystemLocation',
+                {},
+            );
+            if (result && typeof result.latitude === 'number' && typeof result.longitude === 'number') {
+                handleMapCenterChange(result.latitude, result.longitude);
+            } else {
+                setError(I18n.t('stationSearch_no_system_location'));
             }
         } catch (err) {
-            console.error('Nearby search error:', err);
-            setLoading(false);
             setError(I18n.t('stationSearch_error').replace('%s', err instanceof Error ? err.message : String(err)));
         }
-    }, [oContext, latitude, longitude, radius]);
+    }, [oContext, handleMapCenterChange]);
+
+    /** Mittelpunkt für die Karte aus den Eingabefeldern; `null`, solange nichts Gültiges drinsteht. */
+    const mapCenter = ((): { latitude: number; longitude: number } | null => {
+        const lat = Number(latitude.trim().replace(',', '.'));
+        const lon = Number(longitude.trim().replace(',', '.'));
+        if (!latitude.trim() || !longitude.trim() || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+            return null;
+        }
+        return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180 ? { latitude: lat, longitude: lon } : null;
+    })();
+
+    /** Umkreis in Metern für den Kreis in der Karte; unsinnige Eingaben fallen auf den Standard zurück. */
+    const radiusMeters = ((): number => {
+        const value = Number(radius.trim().replace(',', '.'));
+        return Number.isFinite(value) && value > 0 ? value : Number(DEFAULT_RADIUS);
+    })();
 
     const handleSearchChange = useCallback(
         (event: React.ChangeEvent<HTMLInputElement>): void => {
@@ -307,31 +369,61 @@ const StationSearch: React.FC<StationSearchProps> = ({ oContext, onStationSelect
                     />
                 ) : (
                     <Box sx={{ mt: 2, mb: 2 }}>
-                        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                        {/* Die Karte ist der Standardweg: hineinklicken setzt den Mittelpunkt und
+                            sucht. Die Zahlenfelder darunter bleiben für den Fall, dass jemand
+                            Koordinaten aus einer anderen Quelle einsetzen will. */}
+                        <NearbyMap
+                            center={mapCenter}
+                            radius={radiusMeters}
+                            results={stations}
+                            onCenterChange={handleMapCenterChange}
+                        />
+                        <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ display: 'block', mt: 0.5, mb: 1 }}
+                        >
+                            {I18n.t('stationSearch_map_hint')}
+                        </Typography>
+                        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                             <TextField
-                                label={I18n.t('stationSearch_latitude')}
-                                value={latitude}
-                                onChange={event => setLatitude(event.target.value)}
-                                sx={{ flex: '1 1 120px' }}
-                            />
-                            <TextField
-                                label={I18n.t('stationSearch_longitude')}
-                                value={longitude}
-                                onChange={event => setLongitude(event.target.value)}
-                                sx={{ flex: '1 1 120px' }}
-                            />
-                            <TextField
+                                size="small"
                                 label={I18n.t('stationSearch_radius')}
                                 value={radius}
                                 onChange={event => setRadius(event.target.value)}
                                 sx={{ flex: '0 1 110px' }}
                             />
-                        </Box>
-                        <Box sx={{ display: 'flex', gap: 1, mt: 1, alignItems: 'center' }}>
+                            <TextField
+                                size="small"
+                                label={I18n.t('stationSearch_latitude')}
+                                value={latitude}
+                                onChange={event => setLatitude(event.target.value)}
+                                sx={{ flex: '1 1 110px' }}
+                            />
+                            <TextField
+                                size="small"
+                                label={I18n.t('stationSearch_longitude')}
+                                value={longitude}
+                                onChange={event => setLongitude(event.target.value)}
+                                sx={{ flex: '1 1 110px' }}
+                            />
+                            <Tooltip title={I18n.t('stationSearch_system_location_hint')}>
+                                <span>
+                                    <Button
+                                        onClick={() => void applySystemLocation()}
+                                        startIcon={<MyLocationIcon />}
+                                        size="small"
+                                        disabled={!alive}
+                                    >
+                                        {I18n.t('stationSearch_use_system_location')}
+                                    </Button>
+                                </span>
+                            </Tooltip>
                             <Button
                                 onClick={() => void searchNearby()}
                                 variant="contained"
                                 startIcon={<SearchIcon />}
+                                size="small"
                                 disabled={loading || !alive}
                             >
                                 {I18n.t('stationSearch_search')}
@@ -344,12 +436,6 @@ const StationSearch: React.FC<StationSearchProps> = ({ oContext, onStationSelect
                                     {I18n.t('stationSearch_not_alive')}
                                 </Typography>
                             )}
-                            <Tooltip title={I18n.t('stationSearch_system_location_hint')}>
-                                <MyLocationIcon
-                                    fontSize="small"
-                                    sx={{ color: 'text.secondary', ml: 'auto' }}
-                                />
-                            </Tooltip>
                         </Box>
                     </Box>
                 )}
