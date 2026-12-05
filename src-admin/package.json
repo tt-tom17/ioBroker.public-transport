@@ -24,7 +24,6 @@
         "@types/react-dom": "^19.2.0",
         "@vitejs/plugin-react": "^4.3.4",
         "leaflet": "^1.9.4",
-        "leaflet-geosearch": "^5.4.0",
         "react": "^19.2.8",
         "react-dom": "^19.2.8",
         "vite": "^7.2.2",
