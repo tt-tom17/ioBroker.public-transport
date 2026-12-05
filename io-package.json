@@ -3,6 +3,19 @@
     "name": "public-transport",
     "version": "1.5.1",
     "news": {
+      "1.6.0": {
+        "en": "Station search: the new \"Nearby\" tab finds stops around a point on a map - click the map or search for a place, adjust the radius, and see the distance for every result. Works with all four services.",
+        "de": "Stationssuche: Der neue Reiter „Umkreis\" findet Haltestellen rund um einen Punkt auf einer Karte - in die Karte klicken oder einen Ort suchen, Umkreis einstellen, Entfernung je Treffer. Funktioniert mit allen vier Diensten.",
+        "ru": "Поиск остановок: новая вкладка «Поблизости» находит остановки вокруг точки на карте - щёлкните по карте или найдите место, задайте радиус, расстояние показывается для каждого результата. Работает со всеми четырьмя сервисами.",
+        "pt": "Pesquisa de paragens: o novo separador \"Nas proximidades\" encontra paragens à volta de um ponto num mapa - clique no mapa ou procure um local, defina o raio e veja a distância de cada resultado. Funciona com os quatro serviços.",
+        "nl": "Haltezoeken: het nieuwe tabblad \"In de buurt\" vindt haltes rond een punt op een kaart - klik op de kaart of zoek een plaats, stel de radius in en zie de afstand bij elk resultaat. Werkt met alle vier de diensten.",
+        "fr": "Recherche d'arrêts : le nouvel onglet « À proximité » trouve les arrêts autour d'un point sur une carte - cliquez sur la carte ou recherchez un lieu, réglez le rayon, la distance est indiquée pour chaque résultat. Fonctionne avec les quatre services.",
+        "it": "Ricerca fermate: la nuova scheda \"Nelle vicinanze\" trova le fermate attorno a un punto su una mappa - fai clic sulla mappa o cerca un luogo, imposta il raggio e vedi la distanza di ogni risultato. Funziona con tutti e quattro i servizi.",
+        "es": "Búsqueda de paradas: la nueva pestaña \"Cercanas\" encuentra paradas alrededor de un punto en un mapa: haz clic en el mapa o busca un lugar, ajusta el radio y verás la distancia de cada resultado. Funciona con los cuatro servicios.",
+        "pl": "Wyszukiwanie przystanków: nowa zakładka „W pobliżu\" znajduje przystanki wokół punktu na mapie - kliknij mapę lub wyszukaj miejsce, ustaw promień, przy każdym wyniku widoczna jest odległość. Działa ze wszystkimi czterema usługami.",
+        "uk": "Пошук зупинок: нова вкладка «Поблизу» знаходить зупинки навколо точки на карті - клацніть по карті або знайдіть місце, задайте радіус, відстань показано для кожного результату. Працює з усіма чотирма сервісами.",
+        "zh-cn": "站点搜索：新的“附近”选项卡可在地图上查找某点周围的站点——点击地图或搜索地点，设置半径，每条结果都显示距离。四种服务均支持。"
+      },
       "1.5.1": {
         "en": "Fix: TRIAS no longer logs an error when no departure lies within the time window (quiet stops at night)\ndependencies updated",
         "de": "Fix: TRIAS meldet keinen Fehler mehr, wenn im Zeitfenster keine Abfahrt liegt (ruhige Stationen nachts)\nAbhängigkeiten aktualisiert",
