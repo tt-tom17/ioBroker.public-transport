@@ -1,4 +1,7 @@
 # Older changes
+## 1.3.0 (2026-09-02)
+* (tt-tom17) added TRIAS as a new backend with MobiData BW (Baden-Württemberg) as the first network
+
 ## 1.2.0 (2026-08-25)
 * (tt-tom17) added EFA as a new backend with VRR (Rhein-Ruhr) as the first network
 
