@@ -134,6 +134,14 @@ class DepartureRequest extends import_library.BaseClass {
         this.log.warn(`Station with ID ${stationId} not found or not enabled`);
         return;
       }
+      await this.library.writedp(`${this.adapter.namespace}.Stations`, void 0, {
+        _id: "nicht_definieren",
+        type: "folder",
+        common: {
+          name: "Stations"
+        },
+        native: {}
+      });
       await this.library.writedp(`${this.adapter.namespace}.Stations.${stationConfig.id}`, void 0, {
         _id: "nicht_definieren",
         type: "folder",

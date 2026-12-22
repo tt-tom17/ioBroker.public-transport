@@ -147,6 +147,14 @@ class JourneysRequest extends import_library.BaseClass {
         this.log.warn(`Journey with ID ${journeyId} not found or not enabled`);
         return;
       }
+      await this.library.writedp(`${this.adapter.namespace}.Journeys`, void 0, {
+        _id: "nicht_definieren",
+        type: "folder",
+        common: {
+          name: `Journeys`
+        },
+        native: {}
+      });
       await this.library.writedp(`${this.adapter.namespace}.Journeys.${journeyConfig.id}`, void 0, {
         _id: "nicht_definieren",
         type: "folder",

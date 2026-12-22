@@ -163,6 +163,16 @@ export class JourneysRequest extends BaseClass {
                 return;
             }
 
+            // Erstelle Ordner Verbindungen
+            await this.library.writedp(`${this.adapter.namespace}.Journeys`, undefined, {
+                _id: 'nicht_definieren',
+                type: 'folder',
+                common: {
+                    name: `Journeys`,
+                },
+                native: {},
+            });
+
             // Erstelle Verbindungs-Ordner
             await this.library.writedp(`${this.adapter.namespace}.Journeys.${journeyConfig.id}`, undefined, {
                 _id: 'nicht_definieren',

@@ -138,6 +138,15 @@ export class DepartureRequest extends BaseClass {
                 this.log.warn(`Station with ID ${stationId} not found or not enabled`);
                 return;
             }
+            //erstelle Ordner Stationen
+            await this.library.writedp(`${this.adapter.namespace}.Stations`, undefined, {
+                _id: 'nicht_definieren',
+                type: 'folder',
+                common: {
+                    name: 'Stations',
+                },
+                native: {},
+            });
 
             // Erstelle Station
             await this.library.writedp(`${this.adapter.namespace}.Stations.${stationConfig.id}`, undefined, {
