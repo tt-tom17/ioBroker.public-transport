@@ -2,6 +2,7 @@ import { I18n } from '@iobroker/gui-components';
 import { ConfigGeneric } from '@iobroker/json-config';
 import type { SelectChangeEvent } from '@mui/material';
 import {
+    Alert,
     Box,
     Checkbox,
     FormControl,
@@ -21,7 +22,7 @@ import { VrrLogo } from './VrrLogo';
 interface ServiceOption {
     value: string;
     label: string;
-    serviceType: 'hafas' | 'motis' | 'efa' | 'trias';
+    serviceType: 'hafas' | 'motis' | 'efa' | 'trias' | 'openboards';
     profile: string;
     disabled?: boolean;
 }
@@ -38,6 +39,12 @@ const SERVICE_OPTIONS: ServiceOption[] = [
     { value: 'motis:compat', label: 'MOTIS - Transitous (DE & Europa)', serviceType: 'motis', profile: 'compat' },
     { value: 'efa:vrr', label: 'EFA - VRR (Rhein-Ruhr)', serviceType: 'efa', profile: 'vrr' },
     { value: 'trias:bw', label: 'TRIAS - MobiData BW (Baden-Württemberg)', serviceType: 'trias', profile: 'bw' },
+    {
+        value: 'openboards:db',
+        label: 'DB OpenBoards - Deutsche Bahn (Bahnhöfe, nur Abfahrten)',
+        serviceType: 'openboards',
+        profile: 'db',
+    },
 ];
 
 const ClientConfigContent: React.FC<ConfigComponentProps> = ({ oContext, data, onChange, alive, disabled }) => {
@@ -54,6 +61,8 @@ const ClientConfigContent: React.FC<ConfigComponentProps> = ({ oContext, data, o
 
     const clientName = ConfigGeneric.getValue(data, 'clientName') as string;
     const triasRequestorRef = ConfigGeneric.getValue(data, 'triasRequestorRef') as string;
+    const dbClientId = ConfigGeneric.getValue(data, 'dbClientId') as string;
+    const dbApiKey = ConfigGeneric.getValue(data, 'dbApiKey') as string;
     const pollInterval = ConfigGeneric.getValue(data, 'pollInterval') as number;
     const suppressInfoLogs = ConfigGeneric.getValue(data, 'suppressInfoLogs') as boolean;
     const delayOffset = ConfigGeneric.getValue(data, 'delayOffset') as number;
@@ -123,6 +132,14 @@ const ClientConfigContent: React.FC<ConfigComponentProps> = ({ oContext, data, o
 
     const handleTriasRequestorRefChange = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
         await onChange('triasRequestorRef', event.target.value.trim());
+    };
+
+    const handleDbClientIdChange = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+        await onChange('dbClientId', event.target.value.trim());
+    };
+
+    const handleDbApiKeyChange = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+        await onChange('dbApiKey', event.target.value.trim());
     };
 
     const handleSuppressInfoLogsChange = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
@@ -230,6 +247,73 @@ const ClientConfigContent: React.FC<ConfigComponentProps> = ({ oContext, data, o
                         fullWidth
                     />
                 </FormControl>
+            )}
+
+            {/*
+                Zugangsdaten für DB OpenBoards/OpenStation. Die DB vergibt je Anwender eigene
+                Zugangsdaten (Client-Id + API-Key seiner Anwendung im DB API Marketplace); ein
+                mitgelieferter Schlüssel ist nicht erlaubt. Der Key liegt verschlüsselt in der
+                Instanz-Konfiguration (`encryptedNative`), die Client-Id nur geschützt. Davor der
+                Hinweis, dass dieser Dienst keine Verbindungen kann — der Reiter „Verbindungen" ist
+                für ihn in der jsonConfig ausgeblendet (`hidden`), hier steht, warum.
+            */}
+            {serviceType === 'openboards' && (
+                <Box sx={{ mb: 3 }}>
+                    <Alert
+                        severity="info"
+                        sx={{ mb: 2 }}
+                    >
+                        {I18n.t('clientConfig_openboards_hint')}
+                    </Alert>
+                    <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>
+                        <TextField
+                            id="db-client-id-input"
+                            autoComplete="off"
+                            label={I18n.t('clientConfig_dbClientId_label')}
+                            value={dbClientId || ''}
+                            onChange={handleDbClientIdChange}
+                            error={!dbClientId}
+                            helperText={I18n.t('clientConfig_dbClientId_helper')}
+                            disabled={isDisabled}
+                            fullWidth
+                        />
+                        <TextField
+                            id="db-api-key-input"
+                            type="password"
+                            autoComplete="off"
+                            label={I18n.t('clientConfig_dbApiKey_label')}
+                            value={dbApiKey || ''}
+                            onChange={handleDbApiKeyChange}
+                            error={!dbApiKey}
+                            helperText={I18n.t('clientConfig_dbApiKey_helper')}
+                            disabled={isDisabled}
+                            fullWidth
+                        />
+                    </Box>
+                </Box>
+            )}
+
+            {/*
+                Datenquellen-Hinweis der DB. Die Daten stehen unter CC BY 4.0 — die Lizenz verlangt
+                die Namensnennung der Deutschen Bahn AG; der Hinweis ist deshalb fester Bestandteil
+                der Oberfläche. Ans Profil gebunden wie bei VRR und NVBW.
+            */}
+            {serviceType === 'openboards' && profile === 'db' && (
+                <Box sx={{ mb: 3 }}>
+                    <Typography
+                        variant="body2"
+                        color="text.secondary"
+                    >
+                        {I18n.t('clientConfig_dbAttribution_text')}{' '}
+                        <Link
+                            href="https://developers.deutschebahn.com/db-api-marketplace/apis/product/open-boards"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            {I18n.t('clientConfig_dbMarketplace_link')}
+                        </Link>
+                    </Typography>
+                </Box>
             )}
 
             {/*

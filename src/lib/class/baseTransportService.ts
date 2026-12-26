@@ -1,6 +1,6 @@
 /**
  * BaseTransportService - gemeinsame Basisklasse für alle ÖPNV-Backend-Services
- * (HAFAS, MOTIS).
+ * (HAFAS, MOTIS, EFA, TRIAS, DB OpenBoards).
  *
  * Alle drei Backends sprechen dieselbe `hafas-client`-kompatible API. Diese Klasse
  * bündelt daher den kompletten gemeinsamen Code (Client-Lebenszyklus + die vier
@@ -104,6 +104,14 @@ export abstract class BaseTransportService implements ITransportService {
         } catch (error) {
             throw new Error(`The ${this.serviceName} client could not be initialized: ${(error as Error).message}`);
         }
+    }
+
+    /**
+     * Ob das Backend eine Verbindungsauskunft hat. Alle Backends mit echtem oder nachgebautem
+     * hafas-client können das — außer DB OpenBoards, das die Methode überschreibt.
+     */
+    public supportsJourneys(): boolean {
+        return true;
     }
 
     /**

@@ -31,6 +31,9 @@
         "_journeyManager": {
             "type": "panel",
             "label": "journey_manager",
+            // DB OpenBoards ist eine reine Abfahrtstafel-API - ohne Verbindungsauskunft hat der
+            // Reiter dort nichts zu bieten und wird ausgeblendet (Hinweis dazu im Reiter Konfiguration).
+            "hidden": "data.serviceType === 'openboards'",
             "items": {
                 "journeys": {
                     "type": "custom",

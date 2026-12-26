@@ -5,6 +5,11 @@ import type * as Hafas from 'hafas-client';
  */
 export interface ITransportService {
     init(): void;
+    /**
+     * Ob das Backend eine Verbindungsauskunft hat. DB OpenBoards ist eine reine
+     * Abfahrtstafel-API und meldet hier `false`; der Adapter startet dann kein Journey-Polling.
+     */
+    supportsJourneys(): boolean;
     getLocations(
         query: string,
         options?: Hafas.LocationsOptions,

@@ -81,6 +81,13 @@ class BaseTransportService {
     }
   }
   /**
+   * Ob das Backend eine Verbindungsauskunft hat. Alle Backends mit echtem oder nachgebautem
+   * hafas-client können das — außer DB OpenBoards, das die Methode überschreibt.
+   */
+  supportsJourneys() {
+    return true;
+  }
+  /**
    * Gibt den initialisierten Client zurück oder wirft einen Fehler.
    */
   getClient() {

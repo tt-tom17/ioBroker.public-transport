@@ -188,6 +188,21 @@ export const PROFILE_PRODUCTS: Record<string, Partial<Products>> = {
         ferry: true,
         cableCar: true,
     },
+    // DB OpenBoards – Deutsche Bahn (offizielle API). Die Schlüssel entsprechen exakt den
+    // Produkten, die der openBoardsMapper aus `transport.type` erzeugt (HIGH_SPEED_TRAIN →
+    // nationalExpress, INTERCITY_TRAIN → national, REGIONAL_TRAIN → regional, CITY_TRAIN →
+    // suburban, …) — sonst griffe der Produktfilter ins Leere.
+    db: {
+        nationalExpress: true,
+        national: true,
+        regional: true,
+        suburban: true,
+        subway: true,
+        tram: true,
+        bus: true,
+        ferry: true,
+        taxi: true,
+    },
     // EFA – VRR (Rhein-Ruhr). Die Schlüssel entsprechen exakt den Produkten, die der
     // efaMapper aus den EFA-MOT-Klassen erzeugt – sonst würde der Filter ins Leere greifen.
     vrr: {
@@ -206,7 +221,7 @@ export const PROFILE_PRODUCTS: Record<string, Partial<Products>> = {
  * Gibt alle Produkte (alle auf `true` gesetzt) für ein gegebenes Profil zurück.
  * Fällt auf `defaultProducts` zurück, wenn das Profil unbekannt ist.
  *
- * @param serviceType - Dienst-Typ ('hafas', 'motis', 'efa' oder 'trias')
+ * @param serviceType - Dienst-Typ ('hafas', 'motis', 'efa', 'trias' oder 'openboards')
  * @param profile - Profilname ('vbb', 'vbn', 'oebb', 'db', ...)
  */
 export const getProductsForProfile = (serviceType: string, profile: string): Partial<Products> => {

@@ -34,11 +34,18 @@ The queries themselves are built with open-source clients: [hafas-client](https:
 
 > **This backend needs your own access key.** Unlike every other backend, TRIAS is accessed with an individual key (`RequestorRef`). MobiData BW issues one per user and does not allow a shared key shipped with the adapter; other TRIAS providers may handle this differently. For MobiData BW, send an informal e-mail to `mobidata-bw@nvbw.de` stating your full name, your address, a contact e-mail address and a short description of what you intend to do with the data. You will receive your key by e-mail — enter it in the instance settings under "TRIAS access key".
 
+**DB OpenBoards – Deutsche Bahn:** Departure boards for stations of Deutsche Bahn come from the official APIs [OpenBoards](https://developers.deutschebahn.com/db-api-marketplace/apis/product/open-boards) (departures) and [OpenStation](https://developers.deutschebahn.com/db-api-marketplace/apis/product/open-station) (station search) of the [DB API Marketplace](https://developers.deutschebahn.com/db-api-marketplace/apis/product). The data is licensed by Deutsche Bahn AG under CC BY 4.0 — the adapter therefore names the source in the instance settings.
+
+> **This backend needs your own credentials and provides departures only.** Register at developers.deutschebahn.com, create an application and subscribe it to the free plans of **OpenBoards and OpenStation** (both in the same application). Enter the application's Client-Id and API key (Client Secret) in the instance settings. Stations are addressed by their EVA number, which the station search finds by name. Journeys (connections) are not available with this backend — the "Journeys" tab is hidden while it is selected.
+
 ## Changelog
 <!--
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (tt-tom17) added DB OpenBoards (official Deutsche Bahn API) as a new service for departure boards at DB stations - needs your own API credentials, journeys are not available with it
+
 ### 1.6.0 (2026-12-06)
 * (tt-tom17) station search: new "Nearby" tab - find stops around a point on a map instead of typing a stop name
 * (tt-tom17) station search: the map accepts a click to set the centre, carries a place search and is pre-filled with the location from the ioBroker system settings; the radius is adjustable and every result shows its distance
