@@ -2,6 +2,7 @@ import { I18n } from '@iobroker/gui-components';
 import { Box, Divider, FormControlLabel, FormHelperText, Paper, Switch, TextField, Typography } from '@mui/material';
 import React from 'react';
 import ProductSelector from './ProductSelector';
+import RemoveDataPointsDialog, { type OptionalBranch } from './RemoveDataPointsDialog';
 import { defaultProducts, type Products } from './Products';
 
 interface Station {
@@ -18,6 +19,8 @@ interface Station {
     client_profile?: string;
     nspanel?: boolean;
     createDetailDatapoints?: boolean;
+    removeDetailDatapoints?: boolean;
+    removeNspanelDatapoints?: boolean;
 }
 
 interface StationConfigProps {
@@ -27,6 +30,8 @@ interface StationConfigProps {
 }
 
 const StationConfig: React.FC<StationConfigProps> = ({ station, onUpdate, alive }) => {
+    const [pendingBranch, setPendingBranch] = React.useState<OptionalBranch | null>(null);
+
     const handleCustomNameChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
         if (station && onUpdate) {
             onUpdate(station.id, { customName: event.target.value });
@@ -39,16 +44,40 @@ const StationConfig: React.FC<StationConfigProps> = ({ station, onUpdate, alive 
         }
     };
 
+    // Einschalten geht ohne Rückfrage. Ausschalten fragt, ob die angelegten Datenpunkte entfernt
+    // werden dürfen: Der Adapter räumt beim nächsten Start nur auf, wozu der Nutzer hier Ja sagt.
     const handleNsPanelChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
-        if (station && onUpdate) {
-            onUpdate(station.id, { nspanel: event.target.checked });
+        if (!station || !onUpdate) {
+            return;
         }
+        if (event.target.checked) {
+            onUpdate(station.id, { nspanel: true });
+            return;
+        }
+        setPendingBranch('nspanel');
     };
 
     const handleCreateDetailDatapointsChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
-        if (station && onUpdate) {
-            onUpdate(station.id, { createDetailDatapoints: event.target.checked });
+        if (!station || !onUpdate) {
+            return;
         }
+        if (event.target.checked) {
+            onUpdate(station.id, { createDetailDatapoints: true });
+            return;
+        }
+        setPendingBranch('detail');
+    };
+
+    const handleRemoveDecision = (remove: boolean): void => {
+        if (station && onUpdate && pendingBranch) {
+            onUpdate(
+                station.id,
+                pendingBranch === 'detail'
+                    ? { createDetailDatapoints: false, removeDetailDatapoints: remove }
+                    : { nspanel: false, removeNspanelDatapoints: remove },
+            );
+        }
+        setPendingBranch(null);
     };
 
     const handlenumDeparturesChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
@@ -239,6 +268,11 @@ const StationConfig: React.FC<StationConfigProps> = ({ station, onUpdate, alive 
                     <Typography variant="body2">{I18n.t('select_station_to_configure')}</Typography>
                 </Box>
             )}
+
+            <RemoveDataPointsDialog
+                branch={pendingBranch}
+                onClose={handleRemoveDecision}
+            />
         </Paper>
     );
 };

@@ -9,6 +9,7 @@ import { JourneysRequest } from './lib/class/journeys';
 import { MotisService } from './lib/class/motisService';
 import { StationRequest } from './lib/class/station';
 import { Library } from './lib/tools/library';
+import { obsoleteOptionalIds, optionalTreeBase, type OptionalTreeEntry } from './lib/tools/obsoleteTrees';
 import type { ITransportService } from './lib/types/transportService';
 import type * as Hafas from 'hafas-client';
 
@@ -20,6 +21,14 @@ const OBJECTS_WARN_LIMIT_MIN = 5000;
  * (EFA/TRIAS/MOTIS verwenden denselben Wert) und liefert in der Stadt eine überschaubare Liste.
  */
 const NEARBY_DEFAULT_RADIUS = 1000;
+
+/**
+ * Objekttypen, die unter einem Stations- oder Verbindungs-Eintrag vorkommen.
+ *
+ * `getForeignObjects()` fragt je Aufruf genau einen Typ ab (ohne Angabe: `state`), deshalb braucht
+ * es alle vier, um einen Teilbaum vollständig zu sehen.
+ */
+const OBJECT_TYPES_BELOW_AN_ENTRY = ['state', 'channel', 'folder', 'device'] as const;
 
 /** Trefferzahl der Umkreissuche, wenn die Admin-UI keine mitschickt. */
 const NEARBY_DEFAULT_RESULTS = 20;
@@ -139,9 +148,104 @@ export class PublicTransport extends utils.Adapter {
         }
     }
 
+    /**
+     * Entfernt die Objekt-Bäume der ausgeschalteten Zusatz-Schalter („Detail-Datenpunkte anlegen",
+     * „Channel für NSPanel") je Station und Verbindung.
+     *
+     * Läuft einmal beim Start und nicht bei jedem Poll: Die Schalter ändern sich nur über die
+     * Konfiguration, und die startet die Instanz ohnehin neu. Gelöscht wird mit
+     * `delForeignObject(…, { recursive: true })` — das nimmt die States der Objekte mit. Würden
+     * nur die Objekte verschwinden (z.B. per Muster auf der Konsole), blieben States ohne Objekt
+     * zurück: Die findet der Adapter selbst nicht wieder, weil `getStates()` die Objektsicht
+     * abfragt, und die Health-Prüfung des Admins meldet sie dauerhaft.
+     *
+     * Deaktivierte Einträge (`enabled === false`) bleiben unangetastet — deren Datenpunkte setzt
+     * der Adapter bewusst nur auf Neutralwerte, statt sie zu entfernen.
+     *
+     * @returns Promise<void>
+     */
+    private async removeDisabledOptionalTrees(): Promise<void> {
+        const entries: OptionalTreeEntry[] = [];
+        for (const station of this.config.stationConfig ?? []) {
+            if (!station.id || station.enabled === false) {
+                continue;
+            }
+            entries.push({
+                base: optionalTreeBase(this.namespace, 'station', station.id, id => this.library.cleandp(id)),
+                kind: 'station',
+                detail: station.createDetailDatapoints === true,
+                nspanel: station.nspanel === true,
+                removeDetail: station.removeDetailDatapoints === true,
+                removeNspanel: station.removeNspanelDatapoints === true,
+            });
+        }
+        for (const journey of this.config.journeyConfig ?? []) {
+            if (!journey.id || journey.enabled === false) {
+                continue;
+            }
+            entries.push({
+                base: optionalTreeBase(this.namespace, 'journey', journey.id, id => this.library.cleandp(id)),
+                kind: 'journey',
+                detail: journey.createDetailDatapoints === true,
+                nspanel: journey.nspanel === true,
+                removeDetail: journey.removeDetailDatapoints === true,
+                removeNspanel: journey.removeNspanelDatapoints === true,
+            });
+        }
+
+        for (const entry of entries) {
+            // Ohne Zustimmung des Nutzers wird nichts angefasst (Antwort aus dem Dialog im Admin).
+            if ((entry.detail || !entry.removeDetail) && (entry.nspanel || !entry.removeNspanel)) {
+                continue;
+            }
+            // getForeignObjects() liefert OHNE Typ-Angabe nur States: der js-controller setzt
+            // `getObjectView('system', type || 'state', …)`. Ein Kanal ohne States darunter — also
+            // genau die leere Hülle, die hier weg soll — wäre damit unsichtbar. Deshalb jeden Typ
+            // einzeln abfragen, wie es initStates() für die Container ebenfalls tut.
+            const ids = new Set<string>();
+            let readFailed = false;
+            for (const type of OBJECT_TYPES_BELOW_AN_ENTRY) {
+                try {
+                    const objects = await this.getForeignObjectsAsync(`${entry.base}.*`, type);
+                    for (const id of Object.keys(objects)) {
+                        ids.add(id);
+                    }
+                } catch (err) {
+                    this.log.warn(`Could not read the ${type} objects below ${entry.base}: ${(err as Error).message}`);
+                    readFailed = true;
+                }
+            }
+            if (readFailed) {
+                continue;
+            }
+            const obsolete = obsoleteOptionalIds([...ids], entry);
+            if (!obsolete.length) {
+                continue;
+            }
+            let removed = 0;
+            for (const id of obsolete) {
+                try {
+                    await this.delForeignObjectAsync(id, { recursive: true });
+                    removed++;
+                } catch (err) {
+                    this.log.warn(`Could not remove ${id}: ${(err as Error).message}`);
+                }
+            }
+            const switchedOff = [!entry.detail ? 'detail data points' : '', !entry.nspanel ? 'NSPanel channel' : '']
+                .filter(text => text)
+                .join(' and ');
+            this.log.info(
+                `Removed ${removed} obsolete data point group(s) below ${entry.base} (${switchedOff} switched off)`,
+            );
+        }
+    }
+
     private async onReady(): Promise<void> {
         // Initialize your adapter here
         await this.library.init();
+        // Vor initStates: die Bäume der ausgeschalteten Zusatz-Schalter entfernen, solange ihre
+        // Objekte noch da sind. Danach liest initStates nur noch, was wirklich bleibt.
+        await this.removeDisabledOptionalTrees();
         const states = await this.getStatesAsync('*');
         await this.library.initStates(states);
 

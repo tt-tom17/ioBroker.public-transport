@@ -42,8 +42,10 @@ var import_journeys = require("./lib/class/journeys");
 var import_motisService = require("./lib/class/motisService");
 var import_station = require("./lib/class/station");
 var import_library = require("./lib/tools/library");
+var import_obsoleteTrees = require("./lib/tools/obsoleteTrees");
 const OBJECTS_WARN_LIMIT_MIN = 5e3;
 const NEARBY_DEFAULT_RADIUS = 1e3;
+const OBJECT_TYPES_BELOW_AN_ENTRY = ["state", "channel", "folder", "device"];
 const NEARBY_DEFAULT_RESULTS = 20;
 class PublicTransport extends utils.Adapter {
   library;
@@ -148,8 +150,93 @@ class PublicTransport extends utils.Adapter {
       this.log.warn(`Could not apply objectsWarnLimit. Error message: ${error.message}`);
     }
   }
+  /**
+   * Entfernt die Objekt-Bäume der ausgeschalteten Zusatz-Schalter („Detail-Datenpunkte anlegen",
+   * „Channel für NSPanel") je Station und Verbindung.
+   *
+   * Läuft einmal beim Start und nicht bei jedem Poll: Die Schalter ändern sich nur über die
+   * Konfiguration, und die startet die Instanz ohnehin neu. Gelöscht wird mit
+   * `delForeignObject(…, { recursive: true })` — das nimmt die States der Objekte mit. Würden
+   * nur die Objekte verschwinden (z.B. per Muster auf der Konsole), blieben States ohne Objekt
+   * zurück: Die findet der Adapter selbst nicht wieder, weil `getStates()` die Objektsicht
+   * abfragt, und die Health-Prüfung des Admins meldet sie dauerhaft.
+   *
+   * Deaktivierte Einträge (`enabled === false`) bleiben unangetastet — deren Datenpunkte setzt
+   * der Adapter bewusst nur auf Neutralwerte, statt sie zu entfernen.
+   *
+   * @returns Promise<void>
+   */
+  async removeDisabledOptionalTrees() {
+    var _a, _b;
+    const entries = [];
+    for (const station of (_a = this.config.stationConfig) != null ? _a : []) {
+      if (!station.id || station.enabled === false) {
+        continue;
+      }
+      entries.push({
+        base: (0, import_obsoleteTrees.optionalTreeBase)(this.namespace, "station", station.id, (id) => this.library.cleandp(id)),
+        kind: "station",
+        detail: station.createDetailDatapoints === true,
+        nspanel: station.nspanel === true,
+        removeDetail: station.removeDetailDatapoints === true,
+        removeNspanel: station.removeNspanelDatapoints === true
+      });
+    }
+    for (const journey of (_b = this.config.journeyConfig) != null ? _b : []) {
+      if (!journey.id || journey.enabled === false) {
+        continue;
+      }
+      entries.push({
+        base: (0, import_obsoleteTrees.optionalTreeBase)(this.namespace, "journey", journey.id, (id) => this.library.cleandp(id)),
+        kind: "journey",
+        detail: journey.createDetailDatapoints === true,
+        nspanel: journey.nspanel === true,
+        removeDetail: journey.removeDetailDatapoints === true,
+        removeNspanel: journey.removeNspanelDatapoints === true
+      });
+    }
+    for (const entry of entries) {
+      if ((entry.detail || !entry.removeDetail) && (entry.nspanel || !entry.removeNspanel)) {
+        continue;
+      }
+      const ids = /* @__PURE__ */ new Set();
+      let readFailed = false;
+      for (const type of OBJECT_TYPES_BELOW_AN_ENTRY) {
+        try {
+          const objects = await this.getForeignObjectsAsync(`${entry.base}.*`, type);
+          for (const id of Object.keys(objects)) {
+            ids.add(id);
+          }
+        } catch (err) {
+          this.log.warn(`Could not read the ${type} objects below ${entry.base}: ${err.message}`);
+          readFailed = true;
+        }
+      }
+      if (readFailed) {
+        continue;
+      }
+      const obsolete = (0, import_obsoleteTrees.obsoleteOptionalIds)([...ids], entry);
+      if (!obsolete.length) {
+        continue;
+      }
+      let removed = 0;
+      for (const id of obsolete) {
+        try {
+          await this.delForeignObjectAsync(id, { recursive: true });
+          removed++;
+        } catch (err) {
+          this.log.warn(`Could not remove ${id}: ${err.message}`);
+        }
+      }
+      const switchedOff = [!entry.detail ? "detail data points" : "", !entry.nspanel ? "NSPanel channel" : ""].filter((text) => text).join(" and ");
+      this.log.info(
+        `Removed ${removed} obsolete data point group(s) below ${entry.base} (${switchedOff} switched off)`
+      );
+    }
+  }
   async onReady() {
     await this.library.init();
+    await this.removeDisabledOptionalTrees();
     const states = await this.getStatesAsync("*");
     await this.library.initStates(states);
     await this.applyObjectsWarnLimit();
