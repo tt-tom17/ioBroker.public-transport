@@ -1,4 +1,7 @@
 # Older changes
+## 1.3.1 (2026-09-10)
+* (tt-tom17) journey delay data points are now `null` instead of `-1` when the backend delivers no realtime data for that trip
+
 ## 1.3.0 (2026-09-02)
 * (tt-tom17) added TRIAS as a new backend with MobiData BW (Baden-Württemberg) as the first network
 

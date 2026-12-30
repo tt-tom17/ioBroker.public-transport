@@ -39,7 +39,7 @@ The queries themselves are built with open-source clients: [hafas-client](https:
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.6.1 (2026-12-30)
 * (tt-tom17) fix objecttyps
 
 ### 1.6.0 (2026-12-06)
@@ -67,9 +67,6 @@ The queries themselves are built with open-source clients: [hafas-client](https:
 
 ### 1.4.0 (2026-09-13)
 * (tt-tom17) removed the "Vendo - Deutsche Bahn" client (endpoint blocked)
-
-### 1.3.1 (2026-09-10)
-* (tt-tom17) journey delay data points are now `null` instead of `-1` when the backend delivers no realtime data for that trip
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
