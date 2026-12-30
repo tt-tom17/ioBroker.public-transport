@@ -240,3 +240,38 @@ describe('Library i18n file lookup', () => {
         expect(library.getTranslation('active')).to.equal('Aktiv');
     });
 });
+
+describe('Library.deleteNode', () => {
+    it('deletes objects and states recursively and forgets the node in the internal db', async () => {
+        const delObject = sinon.stub().resolves();
+        const adapter = {
+            name: 'public-transport',
+            instance: 0,
+            namespace: 'public-transport.0',
+            config: {},
+            log: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+            setState: sinon.stub().resolves(),
+            extendObject: sinon.stub().resolves(),
+            delObjectAsync: delObject,
+        } as unknown as AdapterClassDefinition;
+        const library = new Library(adapter);
+        const channel = 'public-transport.0.Stations.900120005.Departures_00';
+
+        library.setdb(channel, 'channel');
+        library.setdb(`${channel}.Departure`, 'state', '2026-12-30T19:47:00+01:00', 'string');
+        library.setdb(`${channel}.Remarks.Hint`, 'state', '', 'string');
+        library.setdb('public-transport.0.Stations.900120005.json', 'state', '[]', 'string');
+
+        await library.deleteNode(channel);
+
+        // Recursive, so that the states of the deleted objects go with them - deleting the objects
+        // alone would leave states without an object behind.
+        expect(delObject.calledOnceWithExactly(channel, { recursive: true })).to.equal(true);
+        expect(library.readdb(channel), 'the channel must be forgotten').to.equal(undefined);
+        expect(library.readdb(`${channel}.Departure`), 'children must be forgotten too').to.equal(undefined);
+        expect(library.readdb(`${channel}.Remarks.Hint`), 'deep children too').to.equal(undefined);
+        expect(library.readdb('public-transport.0.Stations.900120005.json'), 'a sibling must survive').to.not.equal(
+            undefined,
+        );
+    });
+});
