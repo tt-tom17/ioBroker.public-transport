@@ -69,6 +69,7 @@ class StationRequest extends import_library.BaseClass {
    */
   async writeStationData(basePath, stationData) {
     try {
+      const pollStart = Date.now();
       await this.library.writedp(`${basePath}.json`, JSON.stringify(stationData), {
         _id: "nicht_definieren",
         type: "state",
@@ -88,7 +89,7 @@ class StationRequest extends import_library.BaseClass {
         const stopState = (0, import_mapper.mapStopToStopState)(stationData);
         await this.library.writeFromJson(`${basePath}`, "station.stops", import_definition.genericStateObjects, stopState, true);
       }
-      await this.library.garbageColleting(`${basePath}.`, 2e3);
+      await this.library.garbageColleting(`${basePath}.`, 2e3, false, pollStart);
     } catch (err) {
       this.log.error(`Error writing station data: ${err.message}`);
     }
