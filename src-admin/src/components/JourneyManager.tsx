@@ -2,6 +2,7 @@ import { ConfigGeneric } from '@iobroker/json-config';
 import { Box } from '@mui/material';
 import React, { useCallback, useEffect, useState } from 'react';
 import { withConfigGeneric, type ConfigComponentProps } from './ConfigGenericWrapper';
+import { cleanId } from './ids';
 import JourneyConfig from './JourneyConfig';
 import JourneyList from './JourneyList';
 import { getProductsForProfile, type Products } from './Products';
@@ -67,10 +68,11 @@ const JourneyManagerContent: React.FC<ConfigComponentProps> = ({ oContext, data,
             setJourneys(updated);
             setSelectedJourneyId(prev => (prev === journeyId ? null : prev));
 
-            // ioBroker-Objekte rekursiv löschen (Journeys/{journeyId} inkl. Unterordner)
+            // ioBroker-Objekte rekursiv löschen (Journeys/{journeyId} inkl. Unterordner).
+            // cleanId wie im DepartureManager: Der Adapter speichert jede ID bereinigt.
             try {
                 await oContext.socket.delObjects(
-                    `${oContext.adapterName}.${oContext.instance}.Journeys.${journeyId}`,
+                    `${oContext.adapterName}.${oContext.instance}.Journeys.${cleanId(journeyId)}`,
                     false,
                 );
             } catch (err) {
