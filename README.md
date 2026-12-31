@@ -46,6 +46,9 @@ The queries themselves are built with open-source clients: [hafas-client](https:
 ### **WORK IN PROGRESS**
 * (tt-tom17) added DB OpenBoards (official Deutsche Bahn API) as a new service for departure boards at DB stations - needs your own API credentials, journeys are not available with it
 
+### 1.6.1 (2026-12-30)
+* (tt-tom17) fix objecttyps
+
 ### 1.6.0 (2026-12-06)
 * (tt-tom17) station search: new "Nearby" tab - find stops around a point on a map instead of typing a stop name
 * (tt-tom17) station search: the map accepts a click to set the centre, carries a place search and is pre-filled with the location from the ioBroker system settings; the radius is adjustable and every result shows its distance
@@ -71,9 +74,6 @@ The queries themselves are built with open-source clients: [hafas-client](https:
 
 ### 1.4.0 (2026-09-13)
 * (tt-tom17) removed the "Vendo - Deutsche Bahn" client (endpoint blocked)
-
-### 1.3.1 (2026-09-10)
-* (tt-tom17) journey delay data points are now `null` instead of `-1` when the backend delivers no realtime data for that trip
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
