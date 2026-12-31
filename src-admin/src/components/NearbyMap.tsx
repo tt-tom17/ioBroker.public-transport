@@ -219,14 +219,11 @@ const NearbyMap: React.FC<NearbyMapProps> = ({ center, radius, results, onCenter
      *
      * @param hit Der gewählte Treffer
      */
-    const applyPlace = useCallback(
-        (hit: PlaceHit): void => {
-            setPlaceHits(null);
-            setPlaceQuery(hit.label.split(',')[0]);
-            onCenterChangeRef.current(hit.latitude, hit.longitude);
-        },
-        [],
-    );
+    const applyPlace = useCallback((hit: PlaceHit): void => {
+        setPlaceHits(null);
+        setPlaceQuery(hit.label.split(',')[0]);
+        onCenterChangeRef.current(hit.latitude, hit.longitude);
+    }, []);
 
     return (
         <Box>

@@ -40,6 +40,7 @@ var import_triasService = require("./lib/class/triasService");
 var import_journeyPolling = require("./lib/class/journeyPolling");
 var import_journeys = require("./lib/class/journeys");
 var import_motisService = require("./lib/class/motisService");
+var import_openBoardsService = require("./lib/class/openBoardsService");
 var import_station = require("./lib/class/station");
 var import_library = require("./lib/tools/library");
 const OBJECTS_WARN_LIMIT_MIN = 5e3;
@@ -52,6 +53,7 @@ class PublicTransport extends utils.Adapter {
   mService;
   eService;
   tService;
+  oService;
   activeService;
   depRequest;
   journeysRequest;
@@ -149,6 +151,7 @@ class PublicTransport extends utils.Adapter {
     }
   }
   async onReady() {
+    var _a;
     await this.library.init();
     const states = await this.getStatesAsync("*");
     await this.library.initStates(states);
@@ -174,6 +177,18 @@ class PublicTransport extends utils.Adapter {
         this.tService.init();
         this.activeService = this.tService;
         this.log.info(`TRIAS client initialized with network: ${triasNetwork}`);
+      } else if (serviceType === "openboards") {
+        const openBoardsProfile = this.config.profile || "";
+        this.oService = new import_openBoardsService.OpenBoardsService(
+          this,
+          clientName,
+          openBoardsProfile,
+          this.config.dbClientId || "",
+          this.config.dbApiKey || ""
+        );
+        this.oService.init();
+        this.activeService = this.oService;
+        this.log.info(`DB OpenBoards client initialized with profile: ${openBoardsProfile}`);
       } else if (serviceType === "motis") {
         this.mService = new import_motisService.MotisService(this, clientName);
         this.mService.init();
@@ -203,10 +218,19 @@ class PublicTransport extends utils.Adapter {
     } catch (err) {
       this.log.error(`Query for departures failed. Error message: ${err.message}`);
     }
-    try {
-      await this.journeyPolling.startJourneys(pollInterval);
-    } catch (err) {
-      this.log.error(`Error querying journeys: ${err.message}`);
+    if (!this.getActiveService().supportsJourneys()) {
+      const configuredJourneys = ((_a = this.config.journeyConfig) != null ? _a : []).filter((journey) => journey.enabled).length;
+      if (configuredJourneys > 0) {
+        this.log.warn(
+          `The selected service provides departure boards only - ${configuredJourneys} configured journey(s) will not be queried. Please select another service for journeys.`
+        );
+      }
+    } else {
+      try {
+        await this.journeyPolling.startJourneys(pollInterval);
+      } catch (err) {
+        this.log.error(`Error querying journeys: ${err.message}`);
+      }
     }
     try {
       await this.fetchStationInformation();

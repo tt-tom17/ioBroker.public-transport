@@ -4,7 +4,7 @@
 declare global {
 	namespace ioBroker {
 		interface AdapterConfig {
-			serviceType: 'hafas' | 'motis' | 'efa' | 'trias';
+			serviceType: 'hafas' | 'motis' | 'efa' | 'trias' | 'openboards';
 			profile?: string;
 			/**
 			 * Zugangsschlüssel für TRIAS-Netze (`RequestorRef`). Anders als bei den übrigen
@@ -12,6 +12,13 @@ declare global {
 			 * Steht in `encryptedNative`, liegt also verschlüsselt in der Instanz-Konfiguration.
 			 */
 			triasRequestorRef?: string;
+			/**
+			 * Zugangsdaten für die DB-APIs OpenBoards/OpenStation (DB API Marketplace). Die DB vergibt
+			 * sie **je Anwender** für dessen Anwendung; ein mitgelieferter Schlüssel ist nicht erlaubt.
+			 * Der API-Key steht in `encryptedNative`, die Client-Id nur in `protectedNative`.
+			 */
+			dbClientId?: string;
+			dbApiKey?: string;
 			clientName?: string;
 			stationConfig?: StationConfig[];
 			journeyConfig?: JourneyConfig[];
