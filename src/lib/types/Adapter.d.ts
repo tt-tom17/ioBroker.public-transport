@@ -1,4 +1,4 @@
-import * as utils from '@iobroker/adapter-core';
+import type * as utils from '@iobroker/adapter-core';
 import type { DepartureRequest } from '../class/departure';
 import type { JourneysRequest } from '../class/journeys';
 import type { StationRequest } from '../class/station';
