@@ -70,7 +70,7 @@ const MOT_MAP = {
 };
 const MOT_FOOTPATH = 99;
 function isFootpath(transportation) {
-  return !(transportation == null ? void 0 : transportation.product) || transportation.product.class === MOT_FOOTPATH;
+  return !transportation?.product || transportation.product.class === MOT_FOOTPATH;
 }
 const CANCELLED_STATUS = /* @__PURE__ */ new Set(["TRIP_CANCELLED", "DEPARTURE_CANCELLED", "ARRIVAL_CANCELLED"]);
 function delayInSeconds(planned, estimated) {
@@ -87,7 +87,7 @@ function toLocation(coord) {
   return { type: "location", latitude: coord[0], longitude: coord[1] };
 }
 function toProducts(productClasses) {
-  if (!(productClasses == null ? void 0 : productClasses.length)) {
+  if (!productClasses?.length) {
     return void 0;
   }
   const products = {};
@@ -100,20 +100,19 @@ function toProducts(productClasses) {
   return Object.keys(products).length > 0 ? products : void 0;
 }
 function mapLocation(location) {
-  var _a, _b, _c, _d, _e, _f;
   if (!location) {
     return { type: "location" };
   }
   const coords = toLocation(location.coord);
   if (location.type === "stop" || location.type === "platform") {
-    const parent = location.type === "platform" && ((_a = location.parent) == null ? void 0 : _a.type) === "stop" ? location.parent : void 0;
+    const parent = location.type === "platform" && location.parent?.type === "stop" ? location.parent : void 0;
     const stop = {
       type: "stop",
       id: location.id,
-      name: (_b = location.name) != null ? _b : location.disassembledName,
+      name: location.name ?? location.disassembledName,
       location: coords,
       products: toProducts(
-        (_f = (_c = location.productClasses) != null ? _c : parent == null ? void 0 : parent.productClasses) != null ? _f : (_e = (_d = location.assignedStops) == null ? void 0 : _d[0]) == null ? void 0 : _e.productClasses
+        location.productClasses ?? parent?.productClasses ?? location.assignedStops?.[0]?.productClasses
       ),
       station: parent ? { type: "station", id: parent.id, name: parent.name } : void 0
     };
@@ -125,40 +124,38 @@ function mapLocation(location) {
     name: location.name,
     poi: location.type === "poi" || void 0,
     address: location.type === "address" ? location.name : void 0,
-    latitude: coords == null ? void 0 : coords.latitude,
-    longitude: coords == null ? void 0 : coords.longitude
+    latitude: coords?.latitude,
+    longitude: coords?.longitude
   };
 }
 function mapLine(transportation) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
   if (!transportation) {
     return void 0;
   }
-  const mapped = ((_a = transportation.product) == null ? void 0 : _a.class) !== void 0 ? MOT_MAP[transportation.product.class] : void 0;
-  const operatorName = (_b = transportation.operator) == null ? void 0 : _b.name;
+  const mapped = transportation.product?.class !== void 0 ? MOT_MAP[transportation.product.class] : void 0;
+  const operatorName = transportation.operator?.name;
   const line = {
     type: "line",
     id: transportation.id,
-    name: (_d = (_c = transportation.disassembledName) != null ? _c : transportation.number) != null ? _d : transportation.name,
-    fahrtNr: (_h = (_e = transportation.properties) == null ? void 0 : _e.trainNumber) != null ? _h : (_g = (_f = transportation.properties) == null ? void 0 : _f.tripCode) == null ? void 0 : _g.toString(),
-    product: (_j = mapped == null ? void 0 : mapped.product) != null ? _j : (_i = transportation.product) == null ? void 0 : _i.name,
-    mode: mapped == null ? void 0 : mapped.mode,
-    operator: operatorName ? { type: "operator", id: (_l = (_k = transportation.operator) == null ? void 0 : _k.code) != null ? _l : operatorName, name: operatorName } : void 0,
+    name: transportation.disassembledName ?? transportation.number ?? transportation.name,
+    fahrtNr: transportation.properties?.trainNumber ?? transportation.properties?.tripCode?.toString(),
+    product: mapped?.product ?? transportation.product?.name,
+    mode: mapped?.mode,
+    operator: operatorName ? { type: "operator", id: transportation.operator?.code ?? operatorName, name: operatorName } : void 0,
     public: true
   };
   return line;
 }
 function mapRemarks(infos, hints) {
-  var _a, _b, _c, _d;
   const remarks = [];
-  for (const info of infos != null ? infos : []) {
-    const text = ((_a = info.content) == null ? void 0 : _a.trim()) || ((_b = info.subtitle) == null ? void 0 : _b.trim()) || ((_c = info.title) == null ? void 0 : _c.trim());
+  for (const info of infos ?? []) {
+    const text = info.content?.trim() || info.subtitle?.trim() || info.title?.trim();
     if (text) {
       remarks.push({ type: "status", code: info.type, summary: info.title, text });
     }
   }
-  for (const hint of hints != null ? hints : []) {
-    const text = (_d = hint.content) == null ? void 0 : _d.trim();
+  for (const hint of hints ?? []) {
+    const text = hint.content?.trim();
     if (text) {
       remarks.push({ type: "hint", code: hint.infoType, text });
     }
@@ -169,74 +166,69 @@ function isCancelled(isCancelled2, realtimeStatus) {
   if (isCancelled2 === true) {
     return true;
   }
-  if (realtimeStatus == null ? void 0 : realtimeStatus.some((status) => CANCELLED_STATUS.has(status))) {
+  if (realtimeStatus?.some((status) => CANCELLED_STATUS.has(status))) {
     return true;
   }
   return void 0;
 }
 function mapStopEvent(event, arrival = false) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w;
-  const planned = arrival ? (_b = event.arrivalTimePlanned) != null ? _b : (_a = event.location) == null ? void 0 : _a.arrivalTimePlanned : (_d = event.departureTimePlanned) != null ? _d : (_c = event.location) == null ? void 0 : _c.departureTimePlanned;
-  const estimated = arrival ? (_f = event.arrivalTimeEstimated) != null ? _f : (_e = event.location) == null ? void 0 : _e.arrivalTimeEstimated : (_h = event.departureTimeEstimated) != null ? _h : (_g = event.location) == null ? void 0 : _g.departureTimeEstimated;
-  const platform = (_m = (_j = (_i = event.location) == null ? void 0 : _i.properties) == null ? void 0 : _j.platform) != null ? _m : (_l = (_k = event.location) == null ? void 0 : _k.properties) == null ? void 0 : _l.platformName;
-  const plannedPlatform = (_o = (_n = event.location) == null ? void 0 : _n.properties) == null ? void 0 : _o.plannedPlatformName;
+  const planned = arrival ? event.arrivalTimePlanned ?? event.location?.arrivalTimePlanned : event.departureTimePlanned ?? event.location?.departureTimePlanned;
+  const estimated = arrival ? event.arrivalTimeEstimated ?? event.location?.arrivalTimeEstimated : event.departureTimeEstimated ?? event.location?.departureTimeEstimated;
+  const platform = event.location?.properties?.platform ?? event.location?.properties?.platformName;
+  const plannedPlatform = event.location?.properties?.plannedPlatformName;
   return {
     // FPTF verlangt eine tripId. EFA hat keine eigene ID je Halt, deshalb aus Fahrt und
     // Soll-Zeit zusammengesetzt – innerhalb einer Antwort eindeutig und stabil über Polls.
-    tripId: `${(_s = (_r = (_p = event.transportation) == null ? void 0 : _p.id) != null ? _r : (_q = event.transportation) == null ? void 0 : _q.name) != null ? _s : "trip"}#${planned != null ? planned : ""}`,
-    direction: (_u = (_t = event.transportation) == null ? void 0 : _t.destination) == null ? void 0 : _u.name,
+    tripId: `${event.transportation?.id ?? event.transportation?.name ?? "trip"}#${planned ?? ""}`,
+    direction: event.transportation?.destination?.name,
     line: mapLine(event.transportation),
     stop: mapLocation(event.location),
-    when: estimated != null ? estimated : planned,
+    when: estimated ?? planned,
     plannedWhen: planned,
     delay: delayInSeconds(planned, estimated),
     platform,
-    plannedPlatform: plannedPlatform != null ? plannedPlatform : platform,
+    plannedPlatform: plannedPlatform ?? platform,
     cancelled: isCancelled(event.isCancelled, event.realtimeStatus),
     remarks: mapRemarks(event.infos, event.hints),
-    origin: ((_v = event.transportation) == null ? void 0 : _v.origin) ? mapLocation(event.transportation.origin) : void 0,
-    destination: ((_w = event.transportation) == null ? void 0 : _w.destination) ? mapLocation(event.transportation.destination) : void 0
+    origin: event.transportation?.origin ? mapLocation(event.transportation.origin) : void 0,
+    destination: event.transportation?.destination ? mapLocation(event.transportation.destination) : void 0
   };
 }
 function mapStopovers(stopSequence) {
-  if (!(stopSequence == null ? void 0 : stopSequence.length)) {
+  if (!stopSequence?.length) {
     return void 0;
   }
-  return stopSequence.map((stop) => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
-    return {
-      stop: mapLocation(stop),
-      departure: (_a = stop.departureTimeEstimated) != null ? _a : stop.departureTimePlanned,
-      plannedDeparture: stop.departureTimePlanned,
-      departureDelay: delayInSeconds(stop.departureTimePlanned, stop.departureTimeEstimated),
-      departurePlatform: (_b = stop.properties) == null ? void 0 : _b.platform,
-      plannedDeparturePlatform: (_e = (_c = stop.properties) == null ? void 0 : _c.plannedPlatformName) != null ? _e : (_d = stop.properties) == null ? void 0 : _d.platform,
-      arrival: (_f = stop.arrivalTimeEstimated) != null ? _f : stop.arrivalTimePlanned,
-      plannedArrival: stop.arrivalTimePlanned,
-      arrivalDelay: delayInSeconds(stop.arrivalTimePlanned, stop.arrivalTimeEstimated),
-      arrivalPlatform: (_g = stop.properties) == null ? void 0 : _g.platform,
-      plannedArrivalPlatform: (_j = (_h = stop.properties) == null ? void 0 : _h.plannedPlatformName) != null ? _j : (_i = stop.properties) == null ? void 0 : _i.platform
-    };
-  });
+  return stopSequence.map((stop) => ({
+    stop: mapLocation(stop),
+    departure: stop.departureTimeEstimated ?? stop.departureTimePlanned,
+    plannedDeparture: stop.departureTimePlanned,
+    departureDelay: delayInSeconds(stop.departureTimePlanned, stop.departureTimeEstimated),
+    departurePlatform: stop.properties?.platform,
+    plannedDeparturePlatform: stop.properties?.plannedPlatformName ?? stop.properties?.platform,
+    arrival: stop.arrivalTimeEstimated ?? stop.arrivalTimePlanned,
+    plannedArrival: stop.arrivalTimePlanned,
+    arrivalDelay: delayInSeconds(stop.arrivalTimePlanned, stop.arrivalTimeEstimated),
+    arrivalPlatform: stop.properties?.platform,
+    plannedArrivalPlatform: stop.properties?.plannedPlatformName ?? stop.properties?.platform
+  }));
 }
 function mapLeg(leg) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B;
   const walking = isFootpath(leg.transportation);
   return {
     origin: mapLocation(leg.origin),
     destination: mapLocation(leg.destination),
-    departure: (_c = (_a = leg.origin) == null ? void 0 : _a.departureTimeEstimated) != null ? _c : (_b = leg.origin) == null ? void 0 : _b.departureTimePlanned,
-    plannedDeparture: (_d = leg.origin) == null ? void 0 : _d.departureTimePlanned,
-    departureDelay: delayInSeconds((_e = leg.origin) == null ? void 0 : _e.departureTimePlanned, (_f = leg.origin) == null ? void 0 : _f.departureTimeEstimated),
-    departurePlatform: (_h = (_g = leg.origin) == null ? void 0 : _g.properties) == null ? void 0 : _h.platform,
-    plannedDeparturePlatform: (_m = (_j = (_i = leg.origin) == null ? void 0 : _i.properties) == null ? void 0 : _j.plannedPlatformName) != null ? _m : (_l = (_k = leg.origin) == null ? void 0 : _k.properties) == null ? void 0 : _l.platform,
-    arrival: (_p = (_n = leg.destination) == null ? void 0 : _n.arrivalTimeEstimated) != null ? _p : (_o = leg.destination) == null ? void 0 : _o.arrivalTimePlanned,
-    plannedArrival: (_q = leg.destination) == null ? void 0 : _q.arrivalTimePlanned,
-    arrivalDelay: delayInSeconds((_r = leg.destination) == null ? void 0 : _r.arrivalTimePlanned, (_s = leg.destination) == null ? void 0 : _s.arrivalTimeEstimated),
-    arrivalPlatform: (_u = (_t = leg.destination) == null ? void 0 : _t.properties) == null ? void 0 : _u.platform,
-    plannedArrivalPlatform: (_z = (_w = (_v = leg.destination) == null ? void 0 : _v.properties) == null ? void 0 : _w.plannedPlatformName) != null ? _z : (_y = (_x = leg.destination) == null ? void 0 : _x.properties) == null ? void 0 : _y.platform,
+    departure: leg.origin?.departureTimeEstimated ?? leg.origin?.departureTimePlanned,
+    plannedDeparture: leg.origin?.departureTimePlanned,
+    departureDelay: delayInSeconds(leg.origin?.departureTimePlanned, leg.origin?.departureTimeEstimated),
+    departurePlatform: leg.origin?.properties?.platform,
+    plannedDeparturePlatform: leg.origin?.properties?.plannedPlatformName ?? leg.origin?.properties?.platform,
+    arrival: leg.destination?.arrivalTimeEstimated ?? leg.destination?.arrivalTimePlanned,
+    plannedArrival: leg.destination?.arrivalTimePlanned,
+    arrivalDelay: delayInSeconds(leg.destination?.arrivalTimePlanned, leg.destination?.arrivalTimeEstimated),
+    arrivalPlatform: leg.destination?.properties?.platform,
+    plannedArrivalPlatform: leg.destination?.properties?.plannedPlatformName ?? leg.destination?.properties?.platform,
     line: walking ? void 0 : mapLine(leg.transportation),
-    direction: walking ? void 0 : (_B = (_A = leg.transportation) == null ? void 0 : _A.destination) == null ? void 0 : _B.name,
+    direction: walking ? void 0 : leg.transportation?.destination?.name,
     stopovers: mapStopovers(leg.stopSequence),
     walking: walking || void 0,
     public: true,
@@ -246,16 +238,15 @@ function mapLeg(leg) {
   };
 }
 function buildWalkingLeg(from, to, duration) {
-  var _a, _b;
-  const departure = (_a = from == null ? void 0 : from.arrivalTimeEstimated) != null ? _a : from == null ? void 0 : from.arrivalTimePlanned;
-  const arrival = (_b = to == null ? void 0 : to.departureTimeEstimated) != null ? _b : to == null ? void 0 : to.departureTimePlanned;
+  const departure = from?.arrivalTimeEstimated ?? from?.arrivalTimePlanned;
+  const arrival = to?.departureTimeEstimated ?? to?.departureTimePlanned;
   return {
     origin: mapLocation(from),
     destination: mapLocation(to),
     departure,
-    plannedDeparture: from == null ? void 0 : from.arrivalTimePlanned,
+    plannedDeparture: from?.arrivalTimePlanned,
     arrival,
-    plannedArrival: to == null ? void 0 : to.departureTimePlanned,
+    plannedArrival: to?.departureTimePlanned,
     walking: true,
     public: true,
     // Sekunden aus footPathInfo; nur setzen, wenn EFA sie liefert.
@@ -265,9 +256,8 @@ function buildWalkingLeg(from, to, duration) {
   };
 }
 function mapJourney(journey) {
-  var _a, _b, _c;
   const legs = [];
-  const efaLegs = (_a = journey.legs) != null ? _a : [];
+  const efaLegs = journey.legs ?? [];
   for (let i = 0; i < efaLegs.length; i++) {
     const leg = efaLegs[i];
     legs.push(mapLeg(leg));
@@ -275,9 +265,9 @@ function mapJourney(journey) {
     if (!next || leg.footPathInfoRedundant) {
       continue;
     }
-    const after = (_b = leg.footPathInfo) == null ? void 0 : _b.find((info) => info.position === "AFTER");
-    const before = (_c = next.footPathInfo) == null ? void 0 : _c.find((info) => info.position === "BEFORE");
-    const transfer = after != null ? after : before;
+    const after = leg.footPathInfo?.find((info) => info.position === "AFTER");
+    const before = next.footPathInfo?.find((info) => info.position === "BEFORE");
+    const transfer = after ?? before;
     if (transfer && !isFootpath(next.transportation)) {
       legs.push(buildWalkingLeg(leg.destination, next.origin, transfer.duration));
     }

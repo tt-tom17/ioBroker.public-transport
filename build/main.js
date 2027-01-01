@@ -40,6 +40,7 @@ var import_triasService = require("./lib/class/triasService");
 var import_journeyPolling = require("./lib/class/journeyPolling");
 var import_journeys = require("./lib/class/journeys");
 var import_motisService = require("./lib/class/motisService");
+var import_openBoardsService = require("./lib/class/openBoardsService");
 var import_station = require("./lib/class/station");
 var import_library = require("./lib/tools/library");
 var import_obsoleteTrees = require("./lib/tools/obsoleteTrees");
@@ -54,6 +55,7 @@ class PublicTransport extends utils.Adapter {
   mService;
   eService;
   tService;
+  oService;
   activeService;
   depRequest;
   journeysRequest;
@@ -142,7 +144,7 @@ class PublicTransport extends utils.Adapter {
     const stateId = `system.adapter.${this.namespace}.objectsWarnLimit`;
     try {
       const current = await this.getForeignStateAsync(stateId);
-      if ((current == null ? void 0 : current.val) !== warnLimit) {
+      if (current?.val !== warnLimit) {
         await this.setForeignStateAsync(stateId, warnLimit, true);
         this.log.debug(`objectsWarnLimit applied to ${stateId}: ${warnLimit}`);
       }
@@ -167,9 +169,8 @@ class PublicTransport extends utils.Adapter {
    * @returns Promise<void>
    */
   async removeDisabledOptionalTrees() {
-    var _a, _b;
     const entries = [];
-    for (const station of (_a = this.config.stationConfig) != null ? _a : []) {
+    for (const station of this.config.stationConfig ?? []) {
       if (!station.id || station.enabled === false) {
         continue;
       }
@@ -182,7 +183,7 @@ class PublicTransport extends utils.Adapter {
         removeNspanel: station.removeNspanelDatapoints === true
       });
     }
-    for (const journey of (_b = this.config.journeyConfig) != null ? _b : []) {
+    for (const journey of this.config.journeyConfig ?? []) {
       if (!journey.id || journey.enabled === false) {
         continue;
       }
@@ -261,6 +262,18 @@ class PublicTransport extends utils.Adapter {
         this.tService.init();
         this.activeService = this.tService;
         this.log.info(`TRIAS client initialized with network: ${triasNetwork}`);
+      } else if (serviceType === "openboards") {
+        const openBoardsProfile = this.config.profile || "";
+        this.oService = new import_openBoardsService.OpenBoardsService(
+          this,
+          clientName,
+          openBoardsProfile,
+          this.config.dbClientId || "",
+          this.config.dbApiKey || ""
+        );
+        this.oService.init();
+        this.activeService = this.oService;
+        this.log.info(`DB OpenBoards client initialized with profile: ${openBoardsProfile}`);
       } else if (serviceType === "motis") {
         this.mService = new import_motisService.MotisService(this, clientName);
         this.mService.init();
@@ -290,10 +303,19 @@ class PublicTransport extends utils.Adapter {
     } catch (err) {
       this.log.error(`Query for departures failed. Error message: ${err.message}`);
     }
-    try {
-      await this.journeyPolling.startJourneys(pollInterval);
-    } catch (err) {
-      this.log.error(`Error querying journeys: ${err.message}`);
+    if (!this.getActiveService().supportsJourneys()) {
+      const configuredJourneys = (this.config.journeyConfig ?? []).filter((journey) => journey.enabled).length;
+      if (configuredJourneys > 0) {
+        this.log.warn(
+          `The selected service provides departure boards only - ${configuredJourneys} configured journey(s) will not be queried. Please select another service for journeys.`
+        );
+      }
+    } else {
+      try {
+        await this.journeyPolling.startJourneys(pollInterval);
+      } catch (err) {
+        this.log.error(`Error querying journeys: ${err.message}`);
+      }
     }
     try {
       await this.fetchStationInformation();
@@ -307,12 +329,11 @@ class PublicTransport extends utils.Adapter {
    * @param callback Function to be called when unload is complete
    */
   onUnload(callback) {
-    var _a, _b, _c;
     try {
       this.unload = true;
-      (_a = this.departurePolling) == null ? void 0 : _a.stop();
-      (_b = this.journeyPolling) == null ? void 0 : _b.stop();
-      (_c = this.library) == null ? void 0 : _c.destroy();
+      this.departurePolling?.stop();
+      this.journeyPolling?.stop();
+      this.library?.destroy();
       callback();
     } catch {
       callback();
@@ -351,11 +372,10 @@ class PublicTransport extends utils.Adapter {
    * @param location Ein Treffer aus `getLocations()` oder `getNearby()`
    */
   formatLocationForUi(location) {
-    var _a, _b, _c, _d;
     const asStop = location;
     const asLocation = location;
-    const latitude = (_b = (_a = asStop.location) == null ? void 0 : _a.latitude) != null ? _b : asLocation.latitude;
-    const longitude = (_d = (_c = asStop.location) == null ? void 0 : _c.longitude) != null ? _d : asLocation.longitude;
+    const latitude = asStop.location?.latitude ?? asLocation.latitude;
+    const longitude = asStop.location?.longitude ?? asLocation.longitude;
     return {
       id: location.id,
       name: location.name,
@@ -368,7 +388,6 @@ class PublicTransport extends utils.Adapter {
     };
   }
   async onMessage(obj) {
-    var _a, _b;
     if (typeof obj !== "object" || !obj.command) {
       return;
     }
@@ -376,7 +395,7 @@ class PublicTransport extends utils.Adapter {
       let value = null;
       try {
         const state = await this.getForeignStateAsync(`system.adapter.${this.namespace}.objectsWarnLimit`);
-        value = typeof (state == null ? void 0 : state.val) === "number" ? state.val : null;
+        value = typeof state?.val === "number" ? state.val : null;
       } catch (error) {
         this.log.warn(`Could not read objectsWarnLimit. Error message: ${error.message}`);
       }
@@ -389,8 +408,8 @@ class PublicTransport extends utils.Adapter {
       let coords = null;
       try {
         const config = await this.getForeignObjectAsync("system.config");
-        const latitude = Number((_a = config == null ? void 0 : config.common) == null ? void 0 : _a.latitude);
-        const longitude = Number((_b = config == null ? void 0 : config.common) == null ? void 0 : _b.longitude);
+        const latitude = Number(config?.common?.latitude);
+        const longitude = Number(config?.common?.longitude);
         if (Number.isFinite(latitude) && Number.isFinite(longitude) && (latitude !== 0 || longitude !== 0)) {
           coords = { latitude, longitude };
         }

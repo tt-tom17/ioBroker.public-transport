@@ -122,7 +122,6 @@ class DepartureRequest extends import_library.BaseClass {
    * /@param products      Die aktivierten Produkte (true = erlaubt)
    */
   async writeDepartureStates(stationId, departures, countEntries) {
-    var _a, _b;
     try {
       if (!this.adapter.config.stationConfig) {
         return;
@@ -203,8 +202,8 @@ class DepartureRequest extends import_library.BaseClass {
       );
       const departureStates = (0, import_mapper.mapDeparturesToDepartureStates)(departures);
       const pollStart = Date.now();
-      const Nspanel = (_a = stationConfig.nspanel) != null ? _a : false;
-      const CreateDetailDatapoints = (_b = stationConfig.createDetailDatapoints) != null ? _b : false;
+      const Nspanel = stationConfig.nspanel ?? false;
+      const CreateDetailDatapoints = stationConfig.createDetailDatapoints ?? false;
       this.log.debug(`nspanel ${Nspanel}`);
       this.log.debug(`datapoints ${CreateDetailDatapoints}`);
       if (Nspanel || CreateDetailDatapoints) {
@@ -230,7 +229,6 @@ class DepartureRequest extends import_library.BaseClass {
    * @param createDetailDatapoints Ob alle Datenpunkte zur Abfahrt angelegt werden sollen
    */
   async writeBaseStates(response, stationId, countEntries, nspanel, createDetailDatapoints) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
     for (const [index, obj] of response.entries()) {
       if (index >= countEntries) {
         this.log.debug(
@@ -393,7 +391,7 @@ class DepartureRequest extends import_library.BaseClass {
           );
           await this.library.writedp(
             `${this.adapter.namespace}.Stations.${stationId}.${departureIndex}.Name`,
-            (_a = obj.line) == null ? void 0 : _a.name,
+            obj.line?.name,
             {
               _id: "nicht_definieren",
               type: "state",
@@ -410,7 +408,7 @@ class DepartureRequest extends import_library.BaseClass {
           );
           await this.library.writedp(
             `${this.adapter.namespace}.Stations.${stationId}.${departureIndex}.Product`,
-            (_b = obj.line) == null ? void 0 : _b.product,
+            obj.line?.product,
             {
               _id: "nicht_definieren",
               type: "state",
@@ -427,7 +425,7 @@ class DepartureRequest extends import_library.BaseClass {
           );
           await this.library.writedp(
             `${this.adapter.namespace}.Stations.${stationId}.${departureIndex}.Operator`,
-            (_c = obj.line) == null ? void 0 : _c.operator,
+            obj.line?.operator,
             {
               _id: "nicht_definieren",
               type: "state",
@@ -444,7 +442,7 @@ class DepartureRequest extends import_library.BaseClass {
           );
           await this.library.writedp(
             `${this.adapter.namespace}.Stations.${stationId}.${departureIndex}.Mode`,
-            (_d = obj.line) == null ? void 0 : _d.mode,
+            obj.line?.mode,
             {
               _id: "nicht_definieren",
               type: "state",
@@ -461,7 +459,7 @@ class DepartureRequest extends import_library.BaseClass {
           );
           await this.library.writedp(
             `${this.adapter.namespace}.Stations.${stationId}.${departureIndex}.ProductName`,
-            (_e = obj.line) == null ? void 0 : _e.productName,
+            obj.line?.productName,
             {
               _id: "nicht_definieren",
               type: "state",
@@ -490,7 +488,7 @@ class DepartureRequest extends import_library.BaseClass {
           );
           await this.library.writedp(
             `${this.adapter.namespace}.Stations.${stationId}.${departureIndex}.Remarks.Hint`,
-            (_f = obj.remarks) == null ? void 0 : _f.hint,
+            obj.remarks?.hint,
             {
               _id: "nicht_definieren",
               type: "state",
@@ -507,7 +505,7 @@ class DepartureRequest extends import_library.BaseClass {
           );
           await this.library.writedp(
             `${this.adapter.namespace}.Stations.${stationId}.${departureIndex}.Remarks.Status`,
-            (_g = obj.remarks) == null ? void 0 : _g.status,
+            obj.remarks?.status,
             {
               _id: "nicht_definieren",
               type: "state",
@@ -524,7 +522,7 @@ class DepartureRequest extends import_library.BaseClass {
           );
           await this.library.writedp(
             `${this.adapter.namespace}.Stations.${stationId}.${departureIndex}.Remarks.Warning`,
-            (_h = obj.remarks) == null ? void 0 : _h.warning,
+            obj.remarks?.warning,
             {
               _id: "nicht_definieren",
               type: "state",
@@ -553,7 +551,7 @@ class DepartureRequest extends import_library.BaseClass {
           );
           await this.library.writedp(
             `${this.adapter.namespace}.Stations.${stationId}.${departureIndex}.Stop.Name`,
-            (_i = obj.stopinfo) == null ? void 0 : _i.name,
+            obj.stopinfo?.name,
             {
               _id: "nicht_definieren",
               type: "state",
@@ -570,7 +568,7 @@ class DepartureRequest extends import_library.BaseClass {
           );
           await this.library.writedp(
             `${this.adapter.namespace}.Stations.${stationId}.${departureIndex}.Stop.Id`,
-            (_j = obj.stopinfo) == null ? void 0 : _j.id,
+            obj.stopinfo?.id,
             {
               _id: "nicht_definieren",
               type: "state",
@@ -587,7 +585,7 @@ class DepartureRequest extends import_library.BaseClass {
           );
           await this.library.writedp(
             `${this.adapter.namespace}.Stations.${stationId}.${departureIndex}.Stop.Type`,
-            (_k = obj.stopinfo) == null ? void 0 : _k.type,
+            obj.stopinfo?.type,
             {
               _id: "nicht_definieren",
               type: "state",

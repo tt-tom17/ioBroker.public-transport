@@ -61,11 +61,10 @@ class DeparturePolling extends import_pollingManager.PollingManager {
    * @returns Die Optionen für die Abfrage
    */
   createDepartureOptions(config) {
-    var _a, _b, _c;
-    const offsetTime = (_a = config.offsetTime) != null ? _a : 0;
+    const offsetTime = config.offsetTime ?? 0;
     const when = offsetTime === 0 ? /* @__PURE__ */ new Date() : new Date(Date.now() + offsetTime * 60 * 1e3);
-    const duration = (_b = config.duration) != null ? _b : 60;
-    const results = (_c = config.numDepartures) != null ? _c : 10;
+    const duration = config.duration ?? 60;
+    const results = config.numDepartures ?? 10;
     const products = config.products ? Object.fromEntries(Object.entries(config.products).map(([k, v]) => [(0, import_library.camelToKebab)(k), v])) : void 0;
     return { results, when, duration, products };
   }
@@ -77,14 +76,13 @@ class DeparturePolling extends import_pollingManager.PollingManager {
    * @returns true wenn erfolgreich, false sonst
    */
   async queryConfig(config, service) {
-    var _a, _b, _c, _d, _e;
     const options = this.createDepartureOptions(config);
-    const products = (_a = config.products) != null ? _a : void 0;
-    const countEntries = (_b = config.numDepartures) != null ? _b : 10;
-    const client_profile = (_c = config.client_profile) != null ? _c : void 0;
+    const products = config.products ?? void 0;
+    const countEntries = config.numDepartures ?? 10;
+    const client_profile = config.client_profile ?? void 0;
     this.log.debug(`QueryConfig parameters:
              id: ${config.id},
-             service: ${(_e = (_d = service.constructor) == null ? void 0 : _d.name) != null ? _e : "unknown"},
+             service: ${service.constructor?.name ?? "unknown"},
              option: ${JSON.stringify(options)},
              countEntries: ${countEntries},
              products: ${JSON.stringify(products)},

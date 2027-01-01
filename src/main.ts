@@ -7,6 +7,7 @@ import { TriasService } from './lib/class/triasService';
 import { JourneyPolling } from './lib/class/journeyPolling';
 import { JourneysRequest } from './lib/class/journeys';
 import { MotisService } from './lib/class/motisService';
+import { OpenBoardsService } from './lib/class/openBoardsService';
 import { StationRequest } from './lib/class/station';
 import { Library } from './lib/tools/library';
 import { obsoleteOptionalIds, optionalTreeBase, type OptionalTreeEntry } from './lib/tools/obsoleteTrees';
@@ -40,6 +41,7 @@ export class PublicTransport extends utils.Adapter {
     mService!: MotisService;
     eService!: EfaService;
     tService!: TriasService;
+    oService!: OpenBoardsService;
     activeService!: ITransportService | undefined;
     depRequest!: DepartureRequest;
     journeysRequest!: JourneysRequest;
@@ -253,7 +255,7 @@ export class PublicTransport extends utils.Adapter {
         await this.applyObjectsWarnLimit();
 
         // Service basierend auf Konfiguration auswählen
-        const serviceType = this.config.serviceType || 'hafas'; // 'hafas', 'motis', 'efa' oder 'trias'
+        const serviceType = this.config.serviceType || 'hafas'; // 'hafas', 'motis', 'efa', 'trias' oder 'openboards'
         const clientName = `${this.config.clientName || 'iobroker-public-transport'}-${Math.floor(Math.random() * 1001)}`;
 
         // Der db-vendo-Client ist mit 1.4.0 entfernt worden: sein Endpunkt antwortet seit #85
@@ -287,6 +289,22 @@ export class PublicTransport extends utils.Adapter {
                 this.tService.init();
                 this.activeService = this.tService;
                 this.log.info(`TRIAS client initialized with network: ${triasNetwork}`);
+            } else if (serviceType === 'openboards') {
+                // OpenBoardsService initialisieren (offizielle DB-APIs OpenBoards + OpenStation).
+                // Wie bei TRIAS braucht jeder Anwender eigene Zugangsdaten (Client-Id + API-Key
+                // seiner Anwendung im DB API Marketplace); der Service prüft sie schon beim Start.
+                // Dieses Backend kann nur Abfahrten - s. supportsJourneys() weiter unten.
+                const openBoardsProfile = this.config.profile || '';
+                this.oService = new OpenBoardsService(
+                    this,
+                    clientName,
+                    openBoardsProfile,
+                    this.config.dbClientId || '',
+                    this.config.dbApiKey || '',
+                );
+                this.oService.init();
+                this.activeService = this.oService;
+                this.log.info(`DB OpenBoards client initialized with profile: ${openBoardsProfile}`);
             } else if (serviceType === 'motis') {
                 // MotisService (Transitous) initialisieren
                 this.mService = new MotisService(this, clientName);
@@ -327,10 +345,22 @@ export class PublicTransport extends utils.Adapter {
             this.log.error(`Query for departures failed. Error message: ${(err as Error).message}`);
         }
 
-        try {
-            await this.journeyPolling.startJourneys(pollInterval);
-        } catch (err) {
-            this.log.error(`Error querying journeys: ${(err as Error).message}`);
+        // DB OpenBoards ist eine reine Abfahrtstafel-API. Konfigurierte Verbindungen (etwa aus
+        // der Zeit vor einem Dienstwechsel) werden dort nicht abgefragt, sondern einmal beim Start
+        // benannt - still zu schweigen hieße, der Anwender wartet auf Daten, die nie kommen.
+        if (!this.getActiveService().supportsJourneys()) {
+            const configuredJourneys = (this.config.journeyConfig ?? []).filter(journey => journey.enabled).length;
+            if (configuredJourneys > 0) {
+                this.log.warn(
+                    `The selected service provides departure boards only - ${configuredJourneys} configured journey(s) will not be queried. Please select another service for journeys.`,
+                );
+            }
+        } else {
+            try {
+                await this.journeyPolling.startJourneys(pollInterval);
+            } catch (err) {
+                this.log.error(`Error querying journeys: ${(err as Error).message}`);
+            }
         }
 
         try {

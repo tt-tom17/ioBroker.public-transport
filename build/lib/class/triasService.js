@@ -73,7 +73,7 @@ class TriasService extends import_baseTransportService.BaseTransportService {
   constructor(adapter, clientName, profile, requestorRef) {
     super(adapter, clientName);
     this.profile = profile.trim();
-    this.requestorRef = (requestorRef != null ? requestorRef : "").trim();
+    this.requestorRef = (requestorRef ?? "").trim();
   }
   get serviceName() {
     return "TRIAS";
@@ -114,7 +114,7 @@ class TriasService extends import_baseTransportService.BaseTransportService {
         arrivals: (await this.requestStopEvents(station, options, true)).departures
       }),
       journeys: (from, to, options) => this.requestJourneys(from, to, options),
-      locations: (name, options) => this.requestLocations(name, options == null ? void 0 : options.results),
+      locations: (name, options) => this.requestLocations(name, options?.results),
       stop: (id) => this.requestStop(this.toStation(id).id),
       nearby: (location, options) => this.requestNearby(location, options),
       // Pflichtmethode des Interfaces, die der Adapter nirgends aufruft. TRIAS kennt keine
@@ -295,26 +295,25 @@ class TriasService extends import_baseTransportService.BaseTransportService {
    * @param arrival true = Ankünfte statt Abfahrten
    */
   async requestStopEvents(station, options, arrival) {
-    var _a, _b, _c, _d, _e;
     const { id, name } = this.toStation(station);
-    const requested = (_a = options == null ? void 0 : options.results) != null ? _a : 10;
-    const productFilter = options == null ? void 0 : options.products;
+    const requested = options?.results ?? 10;
+    const productFilter = options?.products;
     const limit = Math.min(
       MAX_DEPARTURE_RESULTS,
       productFilter && Object.keys(productFilter).length > 0 ? requested * 3 : requested
     );
-    const duration = options == null ? void 0 : options.duration;
+    const duration = options?.duration;
     const timeWindow = duration && duration > 0 ? `<TimeWindow>PT${Math.round(duration)}M</TimeWindow>` : "";
     const response = await this.request(
       arrival ? "arrivals" : "departures",
-      `<StopEventRequest><Location>${this.locationRef(id, name)}<DepArrTime>${this.formatTime(options == null ? void 0 : options.when)}</DepArrTime></Location><Params>${this.ptModeFilter(productFilter)}<NumberOfResults>${limit}</NumberOfResults>${timeWindow}<StopEventType>${arrival ? "arrival" : "departure"}</StopEventType><IncludeRealtimeData>true</IncludeRealtimeData></Params></StopEventRequest>`
+      `<StopEventRequest><Location>${this.locationRef(id, name)}<DepArrTime>${this.formatTime(options?.when)}</DepArrTime></Location><Params>${this.ptModeFilter(productFilter)}<NumberOfResults>${limit}</NumberOfResults>${timeWindow}<StopEventType>${arrival ? "arrival" : "departure"}</StopEventType><IncludeRealtimeData>true</IncludeRealtimeData></Params></StopEventRequest>`
     );
-    const payload = (_d = (_c = (_b = response.Trias) == null ? void 0 : _b.ServiceDelivery) == null ? void 0 : _c.DeliveryPayload) == null ? void 0 : _d.StopEventResponse;
-    const results = (_e = payload == null ? void 0 : payload.StopEventResult) != null ? _e : [];
-    this.checkError(payload == null ? void 0 : payload.ErrorMessage, results.length > 0);
+    const payload = response.Trias?.ServiceDelivery?.DeliveryPayload?.StopEventResponse;
+    const results = payload?.StopEventResult ?? [];
+    this.checkError(payload?.ErrorMessage, results.length > 0);
     let departures = results.map((result) => (0, import_triasMapper.mapStopEvent)(result, arrival));
     departures = this.filterByProducts(departures, productFilter);
-    departures = this.filterByDuration(departures, options == null ? void 0 : options.when, duration);
+    departures = this.filterByDuration(departures, options?.when, duration);
     departures = this.sortByEffectiveTime(departures);
     return { departures: departures.slice(0, requested), realtimeDataUpdatedAt: void 0 };
   }
@@ -335,24 +334,20 @@ class TriasService extends import_baseTransportService.BaseTransportService {
    * @param options Abfrage-Optionen
    */
   async requestJourneys(fromId, toId, options) {
-    var _a, _b, _c, _d, _e;
     const from = this.toStation(fromId);
     const to = this.toStation(toId);
-    const requested = (_a = options == null ? void 0 : options.results) != null ? _a : DEFAULT_JOURNEY_RESULTS;
-    const transfers = options == null ? void 0 : options.transfers;
+    const requested = options?.results ?? DEFAULT_JOURNEY_RESULTS;
+    const transfers = options?.transfers;
     const interchangeLimit = typeof transfers === "number" && transfers >= 0 ? `<InterchangeLimit>${transfers}</InterchangeLimit>` : "";
     const response = await this.request(
       "journeys",
-      `<TripRequest><Origin>${this.locationRef(from.id, from.name)}<DepArrTime>${this.formatTime(options == null ? void 0 : options.departure)}</DepArrTime></Origin><Destination>${this.locationRef(to.id, to.name)}</Destination><Params>${this.ptModeFilter(options == null ? void 0 : options.products)}${interchangeLimit}<IncludeIntermediateStops>${(options == null ? void 0 : options.stopovers) ? "true" : "false"}</IncludeIntermediateStops><IncludeRealtimeData>true</IncludeRealtimeData><NumberOfResults>${requested}</NumberOfResults></Params></TripRequest>`
+      `<TripRequest><Origin>${this.locationRef(from.id, from.name)}<DepArrTime>${this.formatTime(options?.departure)}</DepArrTime></Origin><Destination>${this.locationRef(to.id, to.name)}</Destination><Params>${this.ptModeFilter(options?.products)}${interchangeLimit}<IncludeIntermediateStops>${options?.stopovers ? "true" : "false"}</IncludeIntermediateStops><IncludeRealtimeData>true</IncludeRealtimeData><NumberOfResults>${requested}</NumberOfResults></Params></TripRequest>`
     );
-    const payload = (_d = (_c = (_b = response.Trias) == null ? void 0 : _b.ServiceDelivery) == null ? void 0 : _c.DeliveryPayload) == null ? void 0 : _d.TripResponse;
-    const results = (_e = payload == null ? void 0 : payload.TripResult) != null ? _e : [];
-    this.checkError(payload == null ? void 0 : payload.ErrorMessage, results.length > 0);
-    const abZeit = new Date(this.formatTime(options == null ? void 0 : options.departure)).getTime();
-    const kommende = results.filter((result) => {
-      var _a2;
-      return ((_a2 = (0, import_triasMapper.tripStartTime)(result)) != null ? _a2 : abZeit) >= abZeit;
-    });
+    const payload = response.Trias?.ServiceDelivery?.DeliveryPayload?.TripResponse;
+    const results = payload?.TripResult ?? [];
+    this.checkError(payload?.ErrorMessage, results.length > 0);
+    const abZeit = new Date(this.formatTime(options?.departure)).getTime();
+    const kommende = results.filter((result) => ((0, import_triasMapper.tripStartTime)(result) ?? abZeit) >= abZeit);
     return { journeys: kommende.slice(0, requested).map(import_triasMapper.mapJourney) };
   }
   /**
@@ -365,14 +360,13 @@ class TriasService extends import_baseTransportService.BaseTransportService {
    * @param results Gewünschte Trefferzahl
    */
   async requestLocations(query, results = 10) {
-    var _a, _b, _c, _d;
     const response = await this.request(
       "locations",
       `<LocationInformationRequest><InitialInput><LocationName>${this.escapeXml(query)}</LocationName></InitialInput><Restrictions><Type>stop</Type><NumberOfResults>${results}</NumberOfResults></Restrictions></LocationInformationRequest>`
     );
-    const payload = (_c = (_b = (_a = response.Trias) == null ? void 0 : _a.ServiceDelivery) == null ? void 0 : _b.DeliveryPayload) == null ? void 0 : _c.LocationInformationResponse;
-    const found = (_d = payload == null ? void 0 : payload.LocationResult) != null ? _d : [];
-    this.checkError(payload == null ? void 0 : payload.ErrorMessage, found.length > 0);
+    const payload = response.Trias?.ServiceDelivery?.DeliveryPayload?.LocationInformationResponse;
+    const found = payload?.LocationResult ?? [];
+    this.checkError(payload?.ErrorMessage, found.length > 0);
     return found.slice(0, results).map(import_triasMapper.mapLocation);
   }
   /**
@@ -392,20 +386,19 @@ class TriasService extends import_baseTransportService.BaseTransportService {
    * @param options Abfrageoptionen; `distance` ist der Umkreis in Metern, `results` die Obergrenze
    */
   async requestNearby(location, options) {
-    var _a, _b, _c, _d, _e, _f;
     const { latitude, longitude } = location;
     if (typeof latitude !== "number" || typeof longitude !== "number") {
       throw new Error("TRIAS nearby search requires a location with latitude and longitude.");
     }
-    const results = (_a = options == null ? void 0 : options.results) != null ? _a : 10;
-    const radius = (_b = options == null ? void 0 : options.distance) != null ? _b : TRIAS_DEFAULT_NEARBY_RADIUS;
+    const results = options?.results ?? 10;
+    const radius = options?.distance ?? TRIAS_DEFAULT_NEARBY_RADIUS;
     const response = await this.request(
       "nearby",
       `<LocationInformationRequest><InitialInput><GeoRestriction><Circle><Center><Longitude>${longitude}</Longitude><Latitude>${latitude}</Latitude></Center><Radius>${Math.round(radius)}</Radius></Circle></GeoRestriction></InitialInput><Restrictions><Type>stop</Type><NumberOfResults>${results}</NumberOfResults></Restrictions></LocationInformationRequest>`
     );
-    const payload = (_e = (_d = (_c = response.Trias) == null ? void 0 : _c.ServiceDelivery) == null ? void 0 : _d.DeliveryPayload) == null ? void 0 : _e.LocationInformationResponse;
-    const found = (_f = payload == null ? void 0 : payload.LocationResult) != null ? _f : [];
-    this.checkError(payload == null ? void 0 : payload.ErrorMessage, found.length > 0);
+    const payload = response.Trias?.ServiceDelivery?.DeliveryPayload?.LocationInformationResponse;
+    const found = payload?.LocationResult ?? [];
+    this.checkError(payload?.ErrorMessage, found.length > 0);
     return found.slice(0, results).map(import_triasMapper.mapLocation);
   }
   /**
@@ -418,14 +411,13 @@ class TriasService extends import_baseTransportService.BaseTransportService {
    * @param id Die Haltestellen-ID
    */
   async requestStop(id) {
-    var _a, _b, _c, _d;
     const response = await this.request(
       "stop",
       `<LocationInformationRequest>${this.locationRef(id)}<Restrictions><Type>stop</Type><NumberOfResults>1</NumberOfResults></Restrictions></LocationInformationRequest>`
     );
-    const payload = (_c = (_b = (_a = response.Trias) == null ? void 0 : _a.ServiceDelivery) == null ? void 0 : _b.DeliveryPayload) == null ? void 0 : _c.LocationInformationResponse;
-    const found = (_d = payload == null ? void 0 : payload.LocationResult) != null ? _d : [];
-    this.checkError(payload == null ? void 0 : payload.ErrorMessage, found.length > 0);
+    const payload = response.Trias?.ServiceDelivery?.DeliveryPayload?.LocationInformationResponse;
+    const found = payload?.LocationResult ?? [];
+    this.checkError(payload?.ErrorMessage, found.length > 0);
     if (found.length === 0) {
       throw new Error(`TRIAS: no stop found for id ${id}`);
     }
