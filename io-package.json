@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "public-transport",
-    "version": "1.6.1",
+    "version": "1.7.0",
     "news": {
+      "1.7.0": {
+        "en": "New: DB OpenBoards - the official departure board of Deutsche Bahn, with your own credentials; departures only, no journeys\nSwitching off the detail data points or the NSPanel channel now asks whether the data points created for it should be removed",
+        "de": "Neu: DB OpenBoards - die offizielle Abfahrtstafel der Deutschen Bahn, mit eigenem Zugang; nur Abfahrten, keine Verbindungen\nBeim Ausschalten der Detail-Datenpunkte oder des NSPanel-Channels fragt der Adapter, ob die angelegten Datenpunkte entfernt werden sollen",
+        "ru": "Новое: DB OpenBoards - официальное табло отправлений Deutsche Bahn, с собственным доступом; только отправления, без маршрутов\nПри выключении подробных точек данных или канала NSPanel адаптер спрашивает, удалять ли созданные точки данных",
+        "pt": "Novo: DB OpenBoards - o painel de partidas oficial da Deutsche Bahn, com acesso próprio; apenas partidas, sem ligações\nAo desativar os pontos de dados detalhados ou o canal NSPanel, o adaptador pergunta se os pontos de dados criados devem ser removidos",
+        "nl": "Nieuw: DB OpenBoards - het officiële vertrekbord van Deutsche Bahn, met een eigen toegang; alleen vertrekken, geen verbindingen\nBij het uitschakelen van de detailgegevenspunten of het NSPanel-kanaal vraagt de adapter of de aangemaakte gegevenspunten verwijderd moeten worden",
+        "fr": "Nouveau : DB OpenBoards - le tableau des départs officiel de la Deutsche Bahn, avec un accès personnel ; uniquement les départs, pas de trajets\nLors de la désactivation des points de données détaillés ou du canal NSPanel, l'adaptateur demande si les points de données créés doivent être supprimés",
+        "it": "Novità: DB OpenBoards - il tabellone delle partenze ufficiale di Deutsche Bahn, con accesso proprio; solo partenze, nessun collegamento\nDisattivando i punti dati dettagliati o il canale NSPanel, l'adattatore chiede se rimuovere i punti dati creati",
+        "es": "Nuevo: DB OpenBoards - el panel de salidas oficial de Deutsche Bahn, con acceso propio; solo salidas, sin conexiones\nAl desactivar los puntos de datos detallados o el canal NSPanel, el adaptador pregunta si deben eliminarse los puntos de datos creados",
+        "pl": "Nowość: DB OpenBoards - oficjalna tablica odjazdów Deutsche Bahn, z własnym dostępem; tylko odjazdy, bez połączeń\nPrzy wyłączaniu szczegółowych punktów danych lub kanału NSPanel adapter pyta, czy usunąć utworzone punkty danych",
+        "uk": "Нове: DB OpenBoards - офіційне табло відправлень Deutsche Bahn, із власним доступом; лише відправлення, без маршрутів\nПід час вимкнення докладних точок даних або каналу NSPanel адаптер запитує, чи видалити створені точки даних",
+        "zh-cn": "新增：DB OpenBoards - 德国铁路官方发车时刻表，需要自己的访问凭据；仅发车，不含行程\n关闭详细数据点或 NSPanel 通道时，适配器会询问是否删除已创建的数据点"
+      },
       "1.6.1": {
         "en": "fix objecttyps",
         "de": "Fix Objekttypen",
@@ -80,19 +93,6 @@
         "pl": "aktualizacja zależności\nAdaptercheck for Node.js 26 dodano",
         "uk": "залежності оновлені\nПеревірка адаптера для Node.js 26 додано",
         "zh-cn": "依赖关系已更新\n添加了 Node.js 26 的适配器检查"
-      },
-      "1.4.0": {
-        "en": "removed the \"Vendo - Deutsche Bahn\" client (endpoint blocked)",
-        "de": "Client \"Vendo - Deutsche Bahn\" entfernt (Endpunkt gesperrt)",
-        "ru": "удалён клиент \"Vendo - Deutsche Bahn\" (эндпоинт заблокирован)",
-        "pt": "removido o cliente \"Vendo - Deutsche Bahn\" (endpoint bloqueado)",
-        "nl": "client \"Vendo - Deutsche Bahn\" verwijderd (eindpunt geblokkeerd)",
-        "fr": "client \"Vendo - Deutsche Bahn\" supprimé (point de terminaison bloqué)",
-        "it": "rimosso il client \"Vendo - Deutsche Bahn\" (endpoint bloccato)",
-        "es": "eliminado el cliente \"Vendo - Deutsche Bahn\" (endpoint bloqueado)",
-        "pl": "usunięto klienta \"Vendo - Deutsche Bahn\" (punkt końcowy zablokowany)",
-        "uk": "видалено клієнт \"Vendo - Deutsche Bahn\" (ендпойнт заблоковано)",
-        "zh-cn": "移除了\"Vendo - Deutsche Bahn\"客户端（端点已被屏蔽）"
       }
     },
     "messages": [

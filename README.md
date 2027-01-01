@@ -43,7 +43,7 @@ The queries themselves are built with open-source clients: [hafas-client](https:
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.7.0 (2027-01-01)
 * (tt-tom17) added DB OpenBoards (official Deutsche Bahn API) as a new service for departure boards at DB stations - needs your own API credentials, journeys are not available with it
 * (tt-tom17) switching off "Create detail data points" or the NSPanel channel now asks whether the data points created for it should be removed - and removes them only then
 * (tt-tom17) fixed removing a station or a journey in the admin leaving its whole object tree behind when its id contains a colon (TRIAS, EFA and MOTIS)
@@ -75,15 +75,12 @@ The queries themselves are built with open-source clients: [hafas-client](https:
 * (tt-tom17) dependencies updated
 * (tt-tom17) Adaptercheck for Node.js 26 added
 
-### 1.4.0 (2026-09-13)
-* (tt-tom17) removed the "Vendo - Deutsche Bahn" client (endpoint blocked)
-
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
 ## License
 MIT License
 
-Copyright (c) 2025 - 2026 tt-tom17 <tgb@kabelmail.de>
+Copyright (c) 2025 - 2027 tt-tom17 <tgb@kabelmail.de>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
