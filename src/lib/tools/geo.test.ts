@@ -12,7 +12,7 @@ describe('geo.haversineMeters', () => {
     it('matches the distance measured against the live backends (Wehlen → Andorra bus stop)', () => {
         // Am 04.12.2026 gemessen: die Transitous-Instanz mischte Abfahrten dieser Haltestelle
         // in die Wehlener Abfahrtstafel. Der Sollwert 1325 km stammt aus jener Messung.
-        const km = haversineMeters(WEHLEN.lat, WEHLEN.lon, 42.569695, 1.604862) / 1000;
+        const km = haversineMeters(WEHLEN.lat, WEHLEN.lon, 42.569_695, 1.604_862) / 1000;
         expect(km).to.be.closeTo(1325, 5);
     });
 
@@ -25,14 +25,14 @@ describe('geo.haversineMeters', () => {
     it('handles the antimeridian without inflating the distance', () => {
         // 179.9° Ost nach 179.9° West sind 0.2° auf dem Äquator, nicht 359.8°.
         const meters = haversineMeters(0, 179.9, 0, -179.9);
-        expect(meters).to.be.closeTo(22239, 50);
+        expect(meters).to.be.closeTo(22_239, 50);
     });
 });
 
 describe('geo.withDistances', () => {
     it('computes a missing distance from the coordinates of a stop', () => {
         const result = withDistances<Locatable>(
-            [{ location: { latitude: 50.95959, longitude: 14.028954 } }],
+            [{ location: { latitude: 50.959_59, longitude: 14.028_954 } }],
             WEHLEN.lat,
             WEHLEN.lon,
         );
@@ -41,7 +41,11 @@ describe('geo.withDistances', () => {
     });
 
     it('reads coordinates that hang directly on the object (hafas Location)', () => {
-        const result = withDistances<Locatable>([{ latitude: 50.95959, longitude: 14.028954 }], WEHLEN.lat, WEHLEN.lon);
+        const result = withDistances<Locatable>(
+            [{ latitude: 50.959_59, longitude: 14.028_954 }],
+            WEHLEN.lat,
+            WEHLEN.lon,
+        );
         expect(result[0].distance).to.be.a('number');
     });
 
@@ -49,7 +53,7 @@ describe('geo.withDistances', () => {
         // EFA und HAFAS liefern die Entfernung mit; die darf nicht durch eine eigene
         // Luftlinienrechnung ersetzt werden.
         const result = withDistances(
-            [{ distance: 318, location: { latitude: 51.449732, longitude: 7.012213 } }],
+            [{ distance: 318, location: { latitude: 51.449_732, longitude: 7.012_213 } }],
             51.4514,
             7.0132,
         );
@@ -106,7 +110,7 @@ describe('geo.withDistances', () => {
     });
 
     it('does not modify the input array', () => {
-        const input = [{ latitude: 50.95959, longitude: 14.028954 }];
+        const input = [{ latitude: 50.959_59, longitude: 14.028_954 }];
         withDistances(input, WEHLEN.lat, WEHLEN.lon);
         expect(input[0]).to.not.have.property('distance');
     });
