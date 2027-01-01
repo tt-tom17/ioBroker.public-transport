@@ -114,17 +114,15 @@ export class MotisService extends BaseTransportService {
 
         return stops
             .filter(stop => stop.stopId && typeof stop.lat === 'number' && typeof stop.lon === 'number')
-            .map(
-                (stop): Stop => ({
-                    type: 'stop',
-                    id: stop.stopId,
-                    name: stop.name,
-                    location: {
-                        type: 'location',
-                        latitude: stop.lat,
-                        longitude: stop.lon,
-                    },
-                }),
-            );
+            .map((stop): Stop => ({
+                type: 'stop',
+                id: stop.stopId,
+                name: stop.name,
+                location: {
+                    type: 'location',
+                    latitude: stop.lat,
+                    longitude: stop.lon,
+                },
+            }));
     }
 }

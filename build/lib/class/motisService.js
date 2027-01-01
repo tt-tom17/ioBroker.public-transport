@@ -86,18 +86,16 @@ class MotisService extends import_baseTransportService.BaseTransportService {
     if (!Array.isArray(stops)) {
       throw new Error("MOTIS nearby request returned an unexpected payload.");
     }
-    return stops.filter((stop) => stop.stopId && typeof stop.lat === "number" && typeof stop.lon === "number").map(
-      (stop) => ({
-        type: "stop",
-        id: stop.stopId,
-        name: stop.name,
-        location: {
-          type: "location",
-          latitude: stop.lat,
-          longitude: stop.lon
-        }
-      })
-    );
+    return stops.filter((stop) => stop.stopId && typeof stop.lat === "number" && typeof stop.lon === "number").map((stop) => ({
+      type: "stop",
+      id: stop.stopId,
+      name: stop.name,
+      location: {
+        type: "location",
+        latitude: stop.lat,
+        longitude: stop.lon
+      }
+    }));
   }
 }
 // Annotate the CommonJS export names for ESM import in node:

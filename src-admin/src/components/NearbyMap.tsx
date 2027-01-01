@@ -96,7 +96,12 @@ const NearbyMap: React.FC<NearbyMapProps> = ({ center, radius, results, onCenter
     // Der Klick-Handler hängt an einem Ref, damit die Karte nur EINMAL erzeugt wird und der
     // Handler trotzdem immer die aktuelle Fassung aufruft.
     const onCenterChangeRef = useRef(onCenterChange);
-    onCenterChangeRef.current = onCenterChange;
+    // Nicht während des Renderns zuweisen (react/refs): Ein Ref ist kein Render-Wert, React darf
+    // den Durchlauf abbrechen oder wiederholen. Der Effekt läuft nach jedem Render und hält die
+    // Referenz damit genauso aktuell.
+    useEffect(() => {
+        onCenterChangeRef.current = onCenterChange;
+    });
 
     const [placeQuery, setPlaceQuery] = useState('');
     const [placeHits, setPlaceHits] = useState<PlaceHit[] | null>(null);
