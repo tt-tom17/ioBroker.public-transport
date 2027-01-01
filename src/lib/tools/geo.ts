@@ -18,7 +18,7 @@
  */
 
 /** Erdradius in Metern (mittlerer Radius, IUGG). */
-const EARTH_RADIUS_M = 6371008.8;
+const EARTH_RADIUS_M = 6_371_008.8;
 
 /**
  * Entfernung zweier Punkte in Metern (Haversine, Luftlinie).

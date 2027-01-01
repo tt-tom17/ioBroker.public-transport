@@ -19,7 +19,7 @@ import { BaseTransportService } from './baseTransportService';
 const MOTIS_DEFAULT_NEARBY_RADIUS = 1000;
 
 /** Meter pro Breitengrad (WGS84-Mittel). Für die Umrechnung Radius → Bounding-Box. */
-const METERS_PER_DEGREE_LAT = 111320;
+const METERS_PER_DEGREE_LAT = 111_320;
 
 /** Ein Eintrag der MOTIS-Haltestellenkarte (`/api/v1/map/stops`). */
 type MotisMapStop = {
