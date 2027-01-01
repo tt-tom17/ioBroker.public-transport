@@ -29,8 +29,10 @@ jobs:
       - uses: ioBroker/testing-action-check@v2
         with:
           node-version: '24.x'
-          # Uncomment the following line if your adapter cannot be installed using 'npm ci'
-          # install-command: 'npm install'
+          # Die Frontend-Abhaengigkeiten gehoeren dazu: oxlint prueft src-admin mit
+          # Typinformationen mit. Fehlen sie, kann es React- und Leaflet-Typen nicht aufloesen
+          # und meldet sie als 'error' type (no-redundant-type-constituents).
+          install-command: 'npm ci && npm ci --prefix src-admin'
           type-checking: true
           lint: true
 
