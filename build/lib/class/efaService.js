@@ -80,7 +80,7 @@ class EfaService extends import_baseTransportService.BaseTransportService {
         arrivals: (await this.requestDepartures(station, options, true)).departures
       }),
       journeys: (from, to, options) => this.requestJourneys(from, to, options),
-      locations: (name, options) => this.requestLocations(name, options == null ? void 0 : options.results),
+      locations: (name, options) => this.requestLocations(name, options?.results),
       stop: (id, _options) => this.requestStop(id),
       nearby: (location, options) => this.requestNearby(location, options),
       // Pflichtmethode des Interfaces, die der Adapter nirgends aufruft. EFA kennt keine
@@ -123,19 +123,13 @@ class EfaService extends import_baseTransportService.BaseTransportService {
    * @param hasResults true, wenn die Antwort trotzdem verwertbare Daten enthält
    */
   checkSystemMessages(messages, hasResults) {
-    const relevant = (messages != null ? messages : []).filter(
-      (message) => {
-        var _a;
-        return message.code !== EFA_HARMLESS_MESSAGE_CODE && ((_a = message.text) != null ? _a : "").trim().length > 0;
-      }
+    const relevant = (messages ?? []).filter(
+      (message) => message.code !== EFA_HARMLESS_MESSAGE_CODE && (message.text ?? "").trim().length > 0
     );
     if (relevant.length === 0) {
       return;
     }
-    const text = relevant.map((message) => {
-      var _a;
-      return `${(_a = message.code) != null ? _a : "?"}: ${message.text}`;
-    }).join(" | ");
+    const text = relevant.map((message) => `${message.code ?? "?"}: ${message.text}`).join(" | ");
     if (hasResults) {
       this.adapter.log.debug(`[EFA] Server message: ${text}`);
       return;
@@ -159,10 +153,7 @@ class EfaService extends import_baseTransportService.BaseTransportService {
       minute: "2-digit",
       hour12: false
     }).formatToParts(date);
-    const get = (type) => {
-      var _a, _b;
-      return (_b = (_a = parts.find((part) => part.type === type)) == null ? void 0 : _a.value) != null ? _b : "";
-    };
+    const get = (type) => parts.find((part) => part.type === type)?.value ?? "";
     return {
       itdDate: `${get("year")}${get("month")}${get("day")}`,
       itdTime: `${get("hour")}${get("minute")}`
@@ -193,14 +184,13 @@ class EfaService extends import_baseTransportService.BaseTransportService {
    * @param arrival true = Ankünfte statt Abfahrten
    */
   async requestDepartures(station, options, arrival) {
-    var _a, _b, _c;
-    const requested = (_a = options == null ? void 0 : options.results) != null ? _a : 10;
-    const productFilter = options == null ? void 0 : options.products;
+    const requested = options?.results ?? 10;
+    const productFilter = options?.products;
     const limit = Math.min(
       EFA_MAX_DEPARTURE_RESULTS,
       productFilter && Object.keys(productFilter).length > 0 ? requested * 3 : requested
     );
-    const time = this.formatRequestTime(options == null ? void 0 : options.when);
+    const time = this.formatRequestTime(options?.when);
     const response = await this.request("XML_DM_REQUEST", {
       type_dm: "any",
       name_dm: this.toStationId(station),
@@ -211,10 +201,10 @@ class EfaService extends import_baseTransportService.BaseTransportService {
       itdDateTimeDepArr: arrival ? "arr" : "dep",
       ...time
     });
-    this.checkSystemMessages(response.systemMessages, ((_b = response.stopEvents) != null ? _b : []).length > 0);
-    let departures = ((_c = response.stopEvents) != null ? _c : []).map((event) => (0, import_efaMapper.mapStopEvent)(event, arrival));
+    this.checkSystemMessages(response.systemMessages, (response.stopEvents ?? []).length > 0);
+    let departures = (response.stopEvents ?? []).map((event) => (0, import_efaMapper.mapStopEvent)(event, arrival));
     departures = this.filterByProducts(departures, productFilter);
-    departures = this.filterByDuration(departures, options == null ? void 0 : options.when, options == null ? void 0 : options.duration);
+    departures = this.filterByDuration(departures, options?.when, options?.duration);
     departures = this.sortByEffectiveTime(departures);
     return { departures: departures.slice(0, requested) };
   }
@@ -226,30 +216,29 @@ class EfaService extends import_baseTransportService.BaseTransportService {
    * @param options Abfrage-Optionen
    */
   async requestJourneys(from, to, options) {
-    var _a, _b, _c;
-    const arriveBy = (options == null ? void 0 : options.arrival) !== void 0 && options.arrival !== null;
-    const time = this.formatRequestTime(arriveBy ? options == null ? void 0 : options.arrival : options == null ? void 0 : options.departure);
+    const arriveBy = options?.arrival !== void 0 && options.arrival !== null;
+    const time = this.formatRequestTime(arriveBy ? options?.arrival : options?.departure);
     const params = {
       type_origin: "any",
       name_origin: this.toStationId(from),
       type_destination: "any",
       name_destination: this.toStationId(to),
-      calcNumberOfTrips: String((_a = options == null ? void 0 : options.results) != null ? _a : 5),
+      calcNumberOfTrips: String(options?.results ?? 5),
       useRealtime: "1",
       itdTripDateTimeDepArr: arriveBy ? "arr" : "dep",
       ...time
     };
-    if (typeof (options == null ? void 0 : options.transfers) === "number" && options.transfers >= 0) {
+    if (typeof options?.transfers === "number" && options.transfers >= 0) {
       params.ptOptionsActive = "1";
       params.maxChanges = String(options.transfers);
     }
-    if (typeof (options == null ? void 0 : options.via) === "string" && options.via.length > 0) {
+    if (typeof options?.via === "string" && options.via.length > 0) {
       params.type_via = "any";
       params.name_via = options.via;
     }
     const response = await this.request("XML_TRIP_REQUEST2", params);
-    this.checkSystemMessages(response.systemMessages, ((_b = response.journeys) != null ? _b : []).length > 0);
-    return { journeys: ((_c = response.journeys) != null ? _c : []).map((journey) => (0, import_efaMapper.mapJourney)(journey)) };
+    this.checkSystemMessages(response.systemMessages, (response.journeys ?? []).length > 0);
+    return { journeys: (response.journeys ?? []).map((journey) => (0, import_efaMapper.mapJourney)(journey)) };
   }
   /**
    * Ortssuche (`XML_STOPFINDER_REQUEST`), sortiert nach Trefferqualität.
@@ -258,20 +247,16 @@ class EfaService extends import_baseTransportService.BaseTransportService {
    * @param results Maximale Trefferzahl
    */
   async requestLocations(query, results) {
-    var _a, _b;
     const response = await this.request("XML_STOPFINDER_REQUEST", {
       type_sf: "any",
       name_sf: query,
-      anyMaxSizeHitList: String(results != null ? results : 10)
+      anyMaxSizeHitList: String(results ?? 10)
     });
-    this.checkSystemMessages(response.systemMessages, ((_a = response.locations) != null ? _a : []).length > 0);
-    const locations = [...(_b = response.locations) != null ? _b : []].sort(
-      (a, b) => {
-        var _a2, _b2, _c, _d;
-        return Number((_a2 = b.isBest) != null ? _a2 : false) - Number((_b2 = a.isBest) != null ? _b2 : false) || ((_c = b.matchQuality) != null ? _c : 0) - ((_d = a.matchQuality) != null ? _d : 0);
-      }
+    this.checkSystemMessages(response.systemMessages, (response.locations ?? []).length > 0);
+    const locations = [...response.locations ?? []].sort(
+      (a, b) => Number(b.isBest ?? false) - Number(a.isBest ?? false) || (b.matchQuality ?? 0) - (a.matchQuality ?? 0)
     );
-    return locations.slice(0, results != null ? results : 10).map((location) => (0, import_efaMapper.mapLocation)(location));
+    return locations.slice(0, results ?? 10).map((location) => (0, import_efaMapper.mapLocation)(location));
   }
   /**
    * Umkreissuche (`XML_COORD_REQUEST`).
@@ -291,25 +276,23 @@ class EfaService extends import_baseTransportService.BaseTransportService {
    * @param options Abfrageoptionen; `distance` ist der Umkreis in Metern, `results` die Obergrenze
    */
   async requestNearby(location, options) {
-    var _a, _b, _c;
     const { latitude, longitude } = location;
     if (typeof latitude !== "number" || typeof longitude !== "number") {
       throw new Error("EFA nearby search requires a location with latitude and longitude.");
     }
-    const results = (_a = options == null ? void 0 : options.results) != null ? _a : 10;
+    const results = options?.results ?? 10;
     const response = await this.request("XML_COORD_REQUEST", {
       coord: `${longitude}:${latitude}:WGS84[dd.ddddd]`,
       type_1: "STOP",
-      radius_1: String((_b = options == null ? void 0 : options.distance) != null ? _b : EFA_DEFAULT_NEARBY_RADIUS),
+      radius_1: String(options?.distance ?? EFA_DEFAULT_NEARBY_RADIUS),
       max_1: String(results),
       inclFilter: "1"
     });
-    const locations = (_c = response.locations) != null ? _c : [];
+    const locations = response.locations ?? [];
     this.checkSystemMessages(response.systemMessages, locations.length > 0);
     return locations.slice(0, results).map((entry) => {
-      var _a2;
       const mapped = (0, import_efaMapper.mapLocation)(entry);
-      const distance = (_a2 = entry.properties) == null ? void 0 : _a2.distance;
+      const distance = entry.properties?.distance;
       return typeof distance === "number" ? { ...mapped, distance } : mapped;
     });
   }
@@ -320,16 +303,15 @@ class EfaService extends import_baseTransportService.BaseTransportService {
    * @param id Die Stations-ID (oder ein Stop-Objekt)
    */
   async requestStop(id) {
-    var _a, _b, _c;
     const stationId = this.toStationId(id);
     const response = await this.request("XML_STOPFINDER_REQUEST", {
       type_sf: "any",
       name_sf: stationId,
       anyMaxSizeHitList: "5"
     });
-    const locations = (_a = response.locations) != null ? _a : [];
+    const locations = response.locations ?? [];
     this.checkSystemMessages(response.systemMessages, locations.length > 0);
-    const match = (_c = (_b = locations.find((location) => location.id === stationId)) != null ? _b : locations.find((location) => location.isBest)) != null ? _c : locations[0];
+    const match = locations.find((location) => location.id === stationId) ?? locations.find((location) => location.isBest) ?? locations[0];
     if (!match) {
       throw new Error(`EFA did not return any location for id '${stationId}'.`);
     }

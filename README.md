@@ -45,6 +45,9 @@ The queries themselves are built with open-source clients: [hafas-client](https:
 -->
 ### **WORK IN PROGRESS**
 * (tt-tom17) added DB OpenBoards (official Deutsche Bahn API) as a new service for departure boards at DB stations - needs your own API credentials, journeys are not available with it
+* (tt-tom17) switching off "Create detail data points" or the NSPanel channel now asks whether the data points created for it should be removed - and removes them only then
+* (tt-tom17) fixed removing a station or a journey in the admin leaving its whole object tree behind when its id contains a colon (TRIAS, EFA and MOTIS)
+* (tt-tom17) fixed station details being reset to empty values while a slow backend was still being written
 
 ### 1.6.1 (2026-12-30)
 * (tt-tom17) fix objecttyps

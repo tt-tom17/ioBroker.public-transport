@@ -51,9 +51,9 @@ class OpenBoardsService extends import_baseTransportService.BaseTransportService
    */
   constructor(adapter, clientName, profile, clientId, apiKey) {
     super(adapter, clientName);
-    this.profile = (profile != null ? profile : "").trim();
-    this.clientId = (clientId != null ? clientId : "").trim();
-    this.apiKey = (apiKey != null ? apiKey : "").trim();
+    this.profile = (profile ?? "").trim();
+    this.clientId = (clientId ?? "").trim();
+    this.apiKey = (apiKey ?? "").trim();
   }
   get serviceName() {
     return "DB OpenBoards";
@@ -101,7 +101,7 @@ class OpenBoardsService extends import_baseTransportService.BaseTransportService
           "The DB OpenBoards API provides departure boards only. Journeys (connections) are not available with this service - please select another service for journeys."
         )
       ),
-      locations: (name, options) => this.requestLocations(name, options == null ? void 0 : options.results),
+      locations: (name, options) => this.requestLocations(name, options?.results),
       stop: (id) => this.requestStop(this.toStation(id).id),
       nearby: () => Promise.reject(
         new Error(
@@ -140,8 +140,7 @@ class OpenBoardsService extends import_baseTransportService.BaseTransportService
    * @param init.body JSON-Body (nur bei POST)
    */
   async request(url, label, init) {
-    var _a;
-    const method = (_a = init.method) != null ? _a : "GET";
+    const method = init.method ?? "GET";
     const headers = {
       "DB-Client-Id": this.clientId,
       "DB-Api-Key": this.apiKey,
@@ -212,19 +211,18 @@ class OpenBoardsService extends import_baseTransportService.BaseTransportService
    * @param arrival true = Ankünfte statt Abfahrten
    */
   async requestBoard(station, options, arrival) {
-    var _a, _b, _c;
     const { id } = this.toStation(station);
-    const requested = (_a = options == null ? void 0 : options.results) != null ? _a : 10;
-    const start = (options == null ? void 0 : options.when) ? new Date(options.when) : /* @__PURE__ */ new Date();
-    const duration = (options == null ? void 0 : options.duration) && options.duration > 0 ? options.duration : DEFAULT_WINDOW_MINUTES;
+    const requested = options?.results ?? 10;
+    const start = options?.when ? new Date(options.when) : /* @__PURE__ */ new Date();
+    const duration = options?.duration && options.duration > 0 ? options.duration : DEFAULT_WINDOW_MINUTES;
     const response = await this.requestRawBoard(id, start, duration, arrival);
-    if ((_c = (_b = response.meta) == null ? void 0 : _b.truncatedTransportTypes) == null ? void 0 : _c.length) {
+    if (response.meta?.truncatedTransportTypes?.length) {
       this.adapter.log.debug(
         `[OpenBoards] ${id}: list truncated for ${response.meta.truncatedTransportTypes.join(", ")} (API limit ${MAX_ENTRIES_PER_TRANSPORT_TYPE} per transport type)`
       );
     }
     let departures = (0, import_openBoardsMapper.mapBoard)(response, id, arrival);
-    departures = this.filterByProducts(departures, options == null ? void 0 : options.products);
+    departures = this.filterByProducts(departures, options?.products);
     departures = this.filterByDuration(departures, start, duration);
     departures = this.sortByEffectiveTime(departures);
     return { departures: departures.slice(0, requested), realtimeDataUpdatedAt: void 0 };
@@ -240,7 +238,7 @@ class OpenBoardsService extends import_baseTransportService.BaseTransportService
    * @param results Gewünschte Trefferzahl
    */
   async requestLocations(query, results = 10) {
-    const needle = (query != null ? query : "").trim();
+    const needle = (query ?? "").trim();
     if (!needle) {
       return [];
     }

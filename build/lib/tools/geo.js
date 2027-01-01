@@ -31,9 +31,8 @@ function haversineMeters(lat1, lon1, lat2, lon2) {
   return Math.round(2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a))));
 }
 function coordsOf(item) {
-  var _a, _b, _c, _d;
-  const lat = (_b = item.latitude) != null ? _b : (_a = item.location) == null ? void 0 : _a.latitude;
-  const lon = (_d = item.longitude) != null ? _d : (_c = item.location) == null ? void 0 : _c.longitude;
+  const lat = item.latitude ?? item.location?.latitude;
+  const lon = item.longitude ?? item.location?.longitude;
   return typeof lat === "number" && typeof lon === "number" ? { lat, lon } : void 0;
 }
 function withDistances(items, latitude, longitude, maxDistance) {
@@ -48,10 +47,7 @@ function withDistances(items, latitude, longitude, maxDistance) {
     return { ...item, distance: haversineMeters(latitude, longitude, coords.lat, coords.lon) };
   });
   const limited = typeof maxDistance === "number" ? enriched.filter((item) => item.distance === void 0 || item.distance <= maxDistance) : enriched;
-  return limited.sort((a, b) => {
-    var _a, _b;
-    return ((_a = a.distance) != null ? _a : Number.MAX_SAFE_INTEGER) - ((_b = b.distance) != null ? _b : Number.MAX_SAFE_INTEGER);
-  });
+  return limited.sort((a, b) => (a.distance ?? Number.MAX_SAFE_INTEGER) - (b.distance ?? Number.MAX_SAFE_INTEGER));
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {

@@ -35,7 +35,6 @@ class NsPanelTimetable extends import_library.BaseClass {
    * @param index      Index der Abfahrt (0, 1, 2, ...)
    */
   async writeDepartureNsPanel(prefix, departure, index) {
-    var _a, _b, _c, _d, _e, _f;
     await this.library.writedp(`${prefix}.nspanelDep${index}`, void 0, {
       _id: "nicht_definieren",
       type: "channel",
@@ -45,7 +44,7 @@ class NsPanelTimetable extends import_library.BaseClass {
       },
       native: {}
     });
-    await this.library.writedp(`${prefix}.nspanelDep${index}.ACTUAL`, (_a = departure.when) != null ? _a : "", {
+    await this.library.writedp(`${prefix}.nspanelDep${index}.ACTUAL`, departure.when ?? "", {
       _id: "nicht_definieren",
       type: "state",
       common: {
@@ -57,7 +56,7 @@ class NsPanelTimetable extends import_library.BaseClass {
       },
       native: {}
     });
-    await this.library.writedp(`${prefix}.nspanelDep${index}.VEHICLE`, (_c = (_b = departure.line) == null ? void 0 : _b.mode) != null ? _c : "", {
+    await this.library.writedp(`${prefix}.nspanelDep${index}.VEHICLE`, departure.line?.mode ?? "", {
       _id: "nicht_definieren",
       type: "state",
       common: {
@@ -69,7 +68,7 @@ class NsPanelTimetable extends import_library.BaseClass {
       },
       native: {}
     });
-    await this.library.writedp(`${prefix}.nspanelDep${index}.DEPARTURE`, (_d = departure.plannedWhen) != null ? _d : "", {
+    await this.library.writedp(`${prefix}.nspanelDep${index}.DEPARTURE`, departure.plannedWhen ?? "", {
       _id: "nicht_definieren",
       type: "state",
       common: {
@@ -81,7 +80,7 @@ class NsPanelTimetable extends import_library.BaseClass {
       },
       native: {}
     });
-    await this.library.writedp(`${prefix}.nspanelDep${index}.DELAY`, (_e = departure.delay) != null ? _e : 0, {
+    await this.library.writedp(`${prefix}.nspanelDep${index}.DELAY`, departure.delay ?? 0, {
       _id: "nicht_definieren",
       type: "state",
       common: {
@@ -93,7 +92,7 @@ class NsPanelTimetable extends import_library.BaseClass {
       },
       native: {}
     });
-    await this.library.writedp(`${prefix}.nspanelDep${index}.DIRECTION`, (_f = departure.direction) != null ? _f : "", {
+    await this.library.writedp(`${prefix}.nspanelDep${index}.DIRECTION`, departure.direction ?? "", {
       _id: "nicht_definieren",
       type: "state",
       common: {
@@ -114,7 +113,6 @@ class NsPanelTimetable extends import_library.BaseClass {
    * @param index    Index der Journey (0, 1, 2, ...)
    */
   async writeJourneyNsPanel(prefix, journey, index) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
     const firstLeg = journey.legs[0];
     const firstNonWalkingLeg = journey.legs.find((leg) => leg.walking !== true);
     await this.library.writedp(`${prefix}.nspanelJourney${index}`, void 0, {
@@ -126,7 +124,7 @@ class NsPanelTimetable extends import_library.BaseClass {
       },
       native: {}
     });
-    await this.library.writedp(`${prefix}.nspanelJourney${index}.ACTUAL`, (_a = firstLeg.departure) != null ? _a : "", {
+    await this.library.writedp(`${prefix}.nspanelJourney${index}.ACTUAL`, firstLeg.departure ?? "", {
       _id: "nicht_definieren",
       type: "state",
       common: {
@@ -138,7 +136,7 @@ class NsPanelTimetable extends import_library.BaseClass {
       },
       native: {}
     });
-    await this.library.writedp(`${prefix}.nspanelJourney${index}.VEHICLE`, (_c = (_b = firstNonWalkingLeg == null ? void 0 : firstNonWalkingLeg.line) == null ? void 0 : _b.mode) != null ? _c : "", {
+    await this.library.writedp(`${prefix}.nspanelJourney${index}.VEHICLE`, firstNonWalkingLeg?.line?.mode ?? "", {
       _id: "nicht_definieren",
       type: "state",
       common: {
@@ -150,7 +148,7 @@ class NsPanelTimetable extends import_library.BaseClass {
       },
       native: {}
     });
-    await this.library.writedp(`${prefix}.nspanelJourney${index}.DEPARTURE`, (_d = firstLeg.plannedDeparture) != null ? _d : "", {
+    await this.library.writedp(`${prefix}.nspanelJourney${index}.DEPARTURE`, firstLeg.plannedDeparture ?? "", {
       _id: "nicht_definieren",
       type: "state",
       common: {
@@ -162,7 +160,7 @@ class NsPanelTimetable extends import_library.BaseClass {
       },
       native: {}
     });
-    await this.library.writedp(`${prefix}.nspanelJourney${index}.DELAY`, (_e = firstLeg.departureDelay) != null ? _e : 0, {
+    await this.library.writedp(`${prefix}.nspanelJourney${index}.DELAY`, firstLeg.departureDelay ?? 0, {
       _id: "nicht_definieren",
       type: "state",
       common: {
@@ -174,7 +172,7 @@ class NsPanelTimetable extends import_library.BaseClass {
       },
       native: {}
     });
-    const dirAndLine = firstLeg.direction && ((_f = firstLeg.line) == null ? void 0 : _f.name) ? `(${(_g = firstLeg.line) == null ? void 0 : _g.name}) ${firstLeg.direction}` : (_j = (_i = firstLeg.direction) != null ? _i : (_h = firstLeg.line) == null ? void 0 : _h.name) != null ? _j : "";
+    const dirAndLine = firstLeg.direction && firstLeg.line?.name ? `(${firstLeg.line?.name}) ${firstLeg.direction}` : firstLeg.direction ?? firstLeg.line?.name ?? "";
     await this.library.writedp(`${prefix}.nspanelJourney${index}.DIRECTION`, dirAndLine, {
       _id: "nicht_definieren",
       type: "state",

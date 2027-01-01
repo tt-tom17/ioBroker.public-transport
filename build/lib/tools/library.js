@@ -5,9 +5,6 @@ var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
-var __typeError = (msg) => {
-  throw TypeError(msg);
-};
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
@@ -29,10 +26,6 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
-var __accessCheck = (obj, member, msg) => member.has(obj) || __typeError("Cannot " + msg);
-var __privateGet = (obj, member, getter) => (__accessCheck(obj, member, "read from private field"), getter ? getter.call(obj) : member.get(obj));
-var __privateAdd = (obj, member, value) => member.has(obj) ? __typeError("Cannot add the same private member more than once") : member instanceof WeakSet ? member.add(obj) : member.set(obj, value);
-var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "write to private field"), setter ? setter.call(obj, value) : member.set(obj, value), value);
 var library_exports = {};
 __export(library_exports, {
   BaseClass: () => BaseClass,
@@ -44,7 +37,6 @@ module.exports = __toCommonJS(library_exports);
 var import_node_fs = __toESM(require("node:fs"));
 var import_node_path = __toESM(require("node:path"));
 var import_definition = require("../const/definition");
-var _adapter, _prefix;
 class BaseClass {
   unload = false;
   log;
@@ -64,38 +56,36 @@ class BaseClass {
   }
 }
 class CustomLog {
+  #adapter;
+  #prefix;
   constructor(adapter, text = "") {
-    __privateAdd(this, _adapter);
-    __privateAdd(this, _prefix);
-    __privateSet(this, _adapter, adapter);
-    __privateSet(this, _prefix, text);
+    this.#adapter = adapter;
+    this.#prefix = text;
   }
   getName() {
-    return __privateGet(this, _prefix);
+    return this.#prefix;
   }
   debug(log, log2 = "") {
-    __privateGet(this, _adapter).log.debug(log2 ? `[${log}] ${log2}` : `[${__privateGet(this, _prefix)}] ${log}`);
+    this.#adapter.log.debug(log2 ? `[${log}] ${log2}` : `[${this.#prefix}] ${log}`);
   }
   info(log, log2 = "") {
-    __privateGet(this, _adapter).log.info(log2 ? `[${log}] ${log2}` : `[${__privateGet(this, _prefix)}] ${log}`);
+    this.#adapter.log.info(log2 ? `[${log}] ${log2}` : `[${this.#prefix}] ${log}`);
   }
   info2(log, log2 = "") {
-    if (!__privateGet(this, _adapter).config.suppressInfoLogs) {
-      __privateGet(this, _adapter).log.info(log2 ? `[${log}] ${log2}` : `[${__privateGet(this, _prefix)}] ${log}`);
+    if (!this.#adapter.config.suppressInfoLogs) {
+      this.#adapter.log.info(log2 ? `[${log}] ${log2}` : `[${this.#prefix}] ${log}`);
     }
   }
   warn(log, log2 = "") {
-    __privateGet(this, _adapter).log.warn(log2 ? `[${log}] ${log2}` : `[${__privateGet(this, _prefix)}] ${log}`);
+    this.#adapter.log.warn(log2 ? `[${log}] ${log2}` : `[${this.#prefix}] ${log}`);
   }
   error(log, log2 = "") {
-    __privateGet(this, _adapter).log.error(log2 ? `[${log}] ${log2}` : `[${__privateGet(this, _prefix)}] ${log}`);
+    this.#adapter.log.error(log2 ? `[${log}] ${log2}` : `[${this.#prefix}] ${log}`);
   }
   setLogPrefix(text) {
-    __privateSet(this, _prefix, text);
+    this.#prefix = text;
   }
 }
-_adapter = new WeakMap();
-_prefix = new WeakMap();
 class Library extends BaseClass {
   stateDataBase = {};
   forbiddenDirs = [];
@@ -302,7 +292,7 @@ class Library extends BaseClass {
         return null;
       }
     }
-    return s != null ? s : null;
+    return s ?? null;
   }
   /**
    * Gibt eine Channel/Device-Definition aus der _channel-Eigenschaft eines getObjectDefFromJson()-Ergebnisses
@@ -343,7 +333,6 @@ class Library extends BaseClass {
    * @returns Promise<void>
    */
   async writedp(dp, val, obj = null, ack = true, forceWrite = false) {
-    var _a, _b, _c, _d;
     dp = this.cleandp(dp);
     let node = this.readdb(dp);
     const disallowed = !this.isDirAllowed(dp);
@@ -358,7 +347,7 @@ class Library extends BaseClass {
       if (!disallowed) {
         await this.adapter.extendObject(dp, obj);
       }
-      const stateType = obj.type !== "state" ? void 0 : (_a = obj == null ? void 0 : obj.common) == null ? void 0 : _a.type;
+      const stateType = obj.type !== "state" ? void 0 : obj?.common?.type;
       node = this.setdb(dp, obj.type, void 0, stateType, true, Date.now(), obj);
     } else if (node.init && obj) {
       if (typeof obj.common.name === "string") {
@@ -372,9 +361,9 @@ class Library extends BaseClass {
       if (typeof obj.common.name === "string") {
         obj.common.name = await this.getTranslationObj(obj.common.name);
       }
-      const oldCommon = (_b = node.obj) == null ? void 0 : _b.common;
-      const nameChanged = obj.common.name !== void 0 && JSON.stringify(oldCommon == null ? void 0 : oldCommon.name) !== JSON.stringify(obj.common.name);
-      const descChanged = obj.common.desc !== void 0 && JSON.stringify(oldCommon == null ? void 0 : oldCommon.desc) !== JSON.stringify(obj.common.desc);
+      const oldCommon = node.obj?.common;
+      const nameChanged = obj.common.name !== void 0 && JSON.stringify(oldCommon?.name) !== JSON.stringify(obj.common.name);
+      const descChanged = obj.common.desc !== void 0 && JSON.stringify(oldCommon?.desc) !== JSON.stringify(obj.common.desc);
       if (!disallowed && (nameChanged || descChanged)) {
         await this.adapter.extendObject(dp, obj);
         node.obj = obj;
@@ -390,7 +379,7 @@ class Library extends BaseClass {
       this.setdb(dp, node.type, val, node.stateTyp, false, void 0, void 0, node.init);
     }
     if (node && val !== void 0 && (!this.defaults.updateStateOnChangeOnly || node.val != val || forceWrite || !node.ack)) {
-      const targetType = (_d = (_c = obj == null ? void 0 : obj.common) == null ? void 0 : _c.type) != null ? _d : node.stateTyp;
+      const targetType = obj?.common?.type ?? node.stateTyp;
       if (targetType && typeof val !== targetType) {
         val = this.convertToType(val, targetType);
       }
@@ -424,36 +413,26 @@ class Library extends BaseClass {
     return true;
   }
   /**
-   * Bereinigt den Objektbaum durch Löschen von Datenpunkten, die nicht mehr benötigt werden.
+   * Löscht einen Datenpunkt mit allem darunter — Objekte UND States — und vergisst ihn in der
+   * internen Datenbank.
    *
-   * Diese Methode durchläuft die State-Datenbank und entfernt Datenpunkte basierend auf Filter- und Hold-Kriterien.
-   * Datenpunkte, die den Filter nicht erfüllen oder in der Hold-Liste enthalten sind, werden beibehalten.
-   * Alle anderen werden aus der Datenbank entfernt und rekursiv aus ioBroker gelöscht.
+   * `delObject` mit `recursive: true` nimmt die States der gelöschten Objekte mit. Würden nur
+   * die Objekte verschwinden, blieben States ohne Objekt zurück: Die findet der Adapter selbst
+   * nicht wieder, weil `getStates()` die Objektsicht abfragt, und die Health-Prüfung des Admins
+   * meldet sie dauerhaft. Der Eintrag muss zusätzlich aus `stateDataBase` verschwinden, sonst
+   * hält ihn der nächste Poll für bekannt und schreibt seinen Wert ohne Objekt neu.
    *
-   * @param hold Array von Datenpunkt-Präfixen, die beibehalten werden sollen (nicht gelöscht)
-   * @param filter Array von Datenpunkt-Präfixen zum Filtern oder null für alle Datenpunkte
-   * @param deep Anzahl der Pfadsegmente, die für das Löschen berücksichtigt werden sollen
+   * @param id Vollständige Datenpunkt-ID (mit Namensraum).
    * @returns Promise<void>
    */
-  async cleanUpTree(hold, filter, deep) {
-    let del = [];
-    for (const dp in this.stateDataBase) {
-      if (filter && filter.filter((a) => dp.startsWith(a) || a.startsWith(dp)).length == 0) {
-        continue;
+  async deleteNode(id) {
+    await this.adapter.delObjectAsync(id, { recursive: true });
+    for (const key of Object.keys(this.stateDataBase)) {
+      if (key === id || key.startsWith(`${id}.`)) {
+        delete this.stateDataBase[key];
       }
-      if (hold.filter((a) => dp.startsWith(a) || a.startsWith(dp)).length > 0) {
-        continue;
-      }
-      delete this.stateDataBase[dp];
-      del.push(dp.split(".").slice(0, deep).join("."));
     }
-    del = del.filter((item, pos, arr) => {
-      return arr.indexOf(item) == pos;
-    });
-    for (const a of del) {
-      await this.adapter.delObjectAsync(a, { recursive: true });
-      this.log.debug(`Clean up tree delete: ${a}`);
-    }
+    this.log.debug(`Deleted node with everything below it: ${id}`);
   }
   /**
    * Remove forbidden chars from datapoint string.
@@ -596,7 +575,6 @@ class Library extends BaseClass {
    * @returns void
    */
   async initStates(states) {
-    var _a;
     if (!states) {
       return;
     }
@@ -644,7 +622,7 @@ class Library extends BaseClass {
           continue;
         }
         const obj = objs[id];
-        this.setdb(this.cleandp(id), type, void 0, void 0, true, (_a = obj == null ? void 0 : obj.ts) != null ? _a : 0, obj, true);
+        this.setdb(this.cleandp(id), type, void 0, void 0, true, obj?.ts ?? 0, obj, true);
       }
     }
   }
@@ -663,11 +641,10 @@ class Library extends BaseClass {
    * @returns void
    */
   async garbageColleting(prefix, offset = 2e3, del = false, since) {
-    var _a, _b, _c;
     if (!prefix) {
       return;
     }
-    const cutoff = since != null ? since : Date.now() - offset;
+    const cutoff = since ?? Date.now() - offset;
     prefix = this.cleandp(prefix);
     let gcMatched = 0;
     let gcChannels = 0;
@@ -684,10 +661,10 @@ class Library extends BaseClass {
             if (state.type !== "state") {
               gcChannels++;
             }
-            if (!del && state.type !== "state" && ((_a = state.obj) == null ? void 0 : _a.common) && state.ts < cutoff) {
-              const leaf = (_b = id.split(".").pop()) != null ? _b : "";
+            if (!del && state.type !== "state" && state.obj?.common && state.ts < cutoff) {
+              const leaf = id.split(".").pop() ?? "";
               const common = state.obj.common;
-              if (JSON.stringify(common.name) !== JSON.stringify(leaf) || ((_c = common.desc) != null ? _c : "") !== "") {
+              if (JSON.stringify(common.name) !== JSON.stringify(leaf) || (common.desc ?? "") !== "") {
                 await this.adapter.extendObject(id, { common: { name: leaf, desc: "" } });
                 common.name = leaf;
                 common.desc = "";
@@ -699,7 +676,7 @@ class Library extends BaseClass {
           }
           if (state.ts < cutoff) {
             if (del) {
-              await this.cleanUpTree([], [id], -1);
+              await this.deleteNode(id);
               continue;
             }
             let newVal;
@@ -826,11 +803,10 @@ class Library extends BaseClass {
     this.allTranslations = cache;
   }
   async getTranslationObj(key) {
-    var _a;
     await this.loadAllTranslations();
     const result = {};
     for (const l of Library.SUPPORTED_LANGUAGES) {
-      const dict = (_a = this.allTranslations) == null ? void 0 : _a[l];
+      const dict = this.allTranslations?.[l];
       if (dict && dict[key] !== void 0) {
         result[l] = dict[key];
       }
@@ -947,8 +923,7 @@ const CAMEL_TO_KEBAB_MAP = {
   cableCar: "cable-car"
 };
 function camelToKebab(str) {
-  var _a;
-  return (_a = CAMEL_TO_KEBAB_MAP[str]) != null ? _a : str;
+  return CAMEL_TO_KEBAB_MAP[str] ?? str;
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {

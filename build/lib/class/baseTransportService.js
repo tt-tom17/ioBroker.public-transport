@@ -135,14 +135,14 @@ class BaseTransportService {
    */
   isRetryable(error) {
     const e = error;
-    if ((e == null ? void 0 : e.hafasCode) === "H890") {
+    if (e?.hafasCode === "H890") {
       return false;
     }
-    if ((e == null ? void 0 : e.shouldRetry) === true || (e == null ? void 0 : e.isCausedByServer) === true || (e == null ? void 0 : e.isTimeout) === true) {
+    if (e?.shouldRetry === true || e?.isCausedByServer === true || e?.isTimeout === true) {
       return true;
     }
-    const code = typeof (e == null ? void 0 : e.code) === "string" ? e.code : void 0;
-    const causeCode = (e == null ? void 0 : e.cause) && typeof e.cause.code === "string" ? e.cause.code : void 0;
+    const code = typeof e?.code === "string" ? e.code : void 0;
+    const causeCode = e?.cause && typeof e.cause.code === "string" ? e.cause.code : void 0;
     return code !== void 0 && TRANSIENT_NETWORK_ERROR_CODES.has(code) || causeCode !== void 0 && TRANSIENT_NETWORK_ERROR_CODES.has(causeCode);
   }
   /**
@@ -174,8 +174,7 @@ class BaseTransportService {
    * @param profile.products Die vom Profil unterstützten Produkte, deren `id` als Filter gemerkt wird
    */
   setProfileProducts(profile) {
-    var _a;
-    const ids = ((_a = profile == null ? void 0 : profile.products) != null ? _a : []).map((p) => p == null ? void 0 : p.id).filter((id) => typeof id === "string" && id.length > 0);
+    const ids = (profile?.products ?? []).map((p) => p?.id).filter((id) => typeof id === "string" && id.length > 0);
     this.supportedProductIds = ids.length > 0 ? new Set(ids) : null;
   }
   /**
@@ -194,7 +193,7 @@ class BaseTransportService {
    */
   sanitizeProducts(options) {
     const supported = this.supportedProductIds;
-    if (!(options == null ? void 0 : options.products) || !supported) {
+    if (!options?.products || !supported) {
       return options;
     }
     const entries = Object.entries(options.products);
@@ -268,8 +267,8 @@ class BaseTransportService {
    */
   async getNearby(latitude, longitude, options) {
     const results = await this.call((client) => client.nearby({ type: "location", latitude, longitude }, options));
-    const sorted = (0, import_geo.withDistances)([...results], latitude, longitude, options == null ? void 0 : options.distance);
-    return (options == null ? void 0 : options.results) !== void 0 ? sorted.slice(0, options.results) : sorted;
+    const sorted = (0, import_geo.withDistances)([...results], latitude, longitude, options?.distance);
+    return options?.results !== void 0 ? sorted.slice(0, options.results) : sorted;
   }
   /**
    * Filtert Abfahrten auf die in der Konfiguration aktivierten Produkte.
@@ -285,7 +284,7 @@ class BaseTransportService {
    * @param products Der Produktfilter aus den Abfrage-Optionen
    */
   filterByProducts(departures, products) {
-    const active = Object.entries(products != null ? products : {});
+    const active = Object.entries(products ?? {});
     if (active.length === 0) {
       return departures;
     }
@@ -294,8 +293,7 @@ class BaseTransportService {
       return departures;
     }
     return departures.filter((departure) => {
-      var _a;
-      const product = (_a = departure.line) == null ? void 0 : _a.product;
+      const product = departure.line?.product;
       return !product || allowed.has(product);
     });
   }
@@ -313,8 +311,7 @@ class BaseTransportService {
     const start = when ? new Date(when).getTime() : Date.now();
     const end = start + duration * 6e4;
     return departures.filter((departure) => {
-      var _a, _b;
-      const time = Date.parse((_b = (_a = departure.when) != null ? _a : departure.plannedWhen) != null ? _b : "");
+      const time = Date.parse(departure.when ?? departure.plannedWhen ?? "");
       return !Number.isFinite(time) || time <= end;
     });
   }
@@ -329,9 +326,8 @@ class BaseTransportService {
    */
   sortByEffectiveTime(departures) {
     return [...departures].sort((a, b) => {
-      var _a, _b, _c, _d;
-      const timeA = Date.parse((_b = (_a = a.when) != null ? _a : a.plannedWhen) != null ? _b : "");
-      const timeB = Date.parse((_d = (_c = b.when) != null ? _c : b.plannedWhen) != null ? _d : "");
+      const timeA = Date.parse(a.when ?? a.plannedWhen ?? "");
+      const timeB = Date.parse(b.when ?? b.plannedWhen ?? "");
       if (!Number.isFinite(timeA) || !Number.isFinite(timeB)) {
         return 0;
       }

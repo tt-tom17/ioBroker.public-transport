@@ -3,6 +3,7 @@ import { Box, Dialog } from '@mui/material';
 import React, { useCallback, useEffect, useState } from 'react';
 import { withConfigGeneric, type ConfigComponentProps } from './ConfigGenericWrapper';
 import { defaultProducts, getProductsForProfile, type Products } from './Products';
+import { cleanId } from './ids';
 import StationConfig from './StationConfig';
 import StationList from './StationList';
 import StationSearch from './StationSearch';
@@ -91,10 +92,13 @@ const DepartureManagerContent: React.FC<ConfigComponentProps> = ({ oContext, dat
             setStations(updated);
             setSelectedStationId(prev => (prev === stationId ? null : prev));
 
-            // ioBroker-Objekte rekursiv löschen (Stations/{stationId} inkl. Unterordner)
+            // ioBroker-Objekte rekursiv löschen (Stations/{stationId} inkl. Unterordner).
+            // cleanId, weil der Adapter jede ID durch cleandp() schickt: Eine TRIAS-, EFA- oder
+            // MOTIS-ID wie "de:08311:30605" steht im Objektbaum als "de_08311_30605". Mit der rohen
+            // ID zeigt der Pfad ins Leere, und der komplette Baum der Station bliebe stehen.
             try {
                 await oContext.socket.delObjects(
-                    `${oContext.adapterName}.${oContext.instance}.Stations.${stationId}`,
+                    `${oContext.adapterName}.${oContext.instance}.Stations.${cleanId(stationId)}`,
                     false,
                 );
             } catch (err) {

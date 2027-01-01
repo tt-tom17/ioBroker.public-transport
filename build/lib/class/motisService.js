@@ -60,16 +60,15 @@ class MotisService extends import_baseTransportService.BaseTransportService {
    * @param options Abfrageoptionen; `distance` ist der Umkreis in Metern
    */
   async requestNearby(location, options) {
-    var _a, _b;
     const { latitude, longitude } = location;
     if (typeof latitude !== "number" || typeof longitude !== "number") {
       throw new Error("MOTIS nearby search requires a location with latitude and longitude.");
     }
-    const radius = (_a = options == null ? void 0 : options.distance) != null ? _a : MOTIS_DEFAULT_NEARBY_RADIUS;
+    const radius = options?.distance ?? MOTIS_DEFAULT_NEARBY_RADIUS;
     const dLat = radius / METERS_PER_DEGREE_LAT;
     const cos = Math.cos(latitude * Math.PI / 180);
     const dLon = radius / (METERS_PER_DEGREE_LAT * Math.max(0.01, Math.abs(cos)));
-    const baseUrl = String((_b = import_compat.profile.baseUrl) != null ? _b : "").replace(/\/+$/, "");
+    const baseUrl = String(import_compat.profile.baseUrl ?? "").replace(/\/+$/, "");
     const url = `${baseUrl}/api/v1/map/stops?min=${latitude - dLat},${longitude - dLon}&max=${latitude + dLat},${longitude + dLon}`;
     const response = await fetch(url, {
       // Ohne eigenen User-Agent antwortet die Transitous-Instanz mit einer Klartextseite

@@ -137,7 +137,6 @@ class JourneysRequest extends import_library.BaseClass {
    * @param client_profile Das Client-Profil für die Abfrage (z.B. "hafas:vbb", "efa:vrr")
    */
   async writeJourneysStates(journeyId, journeys, countEntries, client_profile) {
-    var _a, _b, _c;
     try {
       if (!this.adapter.config.journeyConfig) {
         return;
@@ -182,7 +181,7 @@ class JourneysRequest extends import_library.BaseClass {
       );
       await this.library.writedp(
         `${this.adapter.namespace}.Journeys.${journeyConfig.id}.countJourneys`,
-        (_a = journeys.journeys) == null ? void 0 : _a.length,
+        journeys.journeys?.length,
         {
           _id: "nicht_definieren",
           type: "state",
@@ -197,8 +196,8 @@ class JourneysRequest extends import_library.BaseClass {
         }
       );
       const pollStart = Date.now();
-      const Nspanel = (_b = journeyConfig.nspanel) != null ? _b : false;
-      const CreateDetailDatapoints = (_c = journeyConfig.createDetailDatapoints) != null ? _c : false;
+      const Nspanel = journeyConfig.nspanel ?? false;
+      const CreateDetailDatapoints = journeyConfig.createDetailDatapoints ?? false;
       await this.writesBaseStates(
         `${this.adapter.namespace}.Journeys.${journeyId}`,
         journeys,
@@ -228,7 +227,6 @@ class JourneysRequest extends import_library.BaseClass {
    * @param createDetailDatapoints Ob alle Datenpunkte zur Verbindung angelegt werden sollen
    */
   async writesBaseStates(basePath, journeys, countEntries, client_profile, nspanel, createDetailDatapoints) {
-    var _a, _b, _c, _d, _e, _f;
     try {
       await this.library.writedp(`${basePath}.json`, JSON.stringify(journeys), {
         _id: "nicht_definieren",
@@ -242,9 +240,9 @@ class JourneysRequest extends import_library.BaseClass {
         },
         native: {}
       });
-      const firstLegs = (_b = (_a = journeys == null ? void 0 : journeys.journeys) == null ? void 0 : _a[0]) == null ? void 0 : _b.legs;
-      const stationFromId = ((_d = (_c = firstLegs == null ? void 0 : firstLegs[0]) == null ? void 0 : _c.origin) == null ? void 0 : _d.id) || void 0;
-      const stationToId = ((_f = (_e = firstLegs == null ? void 0 : firstLegs[firstLegs.length - 1]) == null ? void 0 : _e.destination) == null ? void 0 : _f.id) || void 0;
+      const firstLegs = journeys?.journeys?.[0]?.legs;
+      const stationFromId = firstLegs?.[0]?.origin?.id || void 0;
+      const stationToId = firstLegs?.[firstLegs.length - 1]?.destination?.id || void 0;
       if (stationFromId !== void 0 && stationToId !== void 0) {
         const stationFrom = await this.station.getStation(
           stationFromId,
@@ -275,7 +273,6 @@ class JourneysRequest extends import_library.BaseClass {
    * @param createDetailDatapoints Ob alle Datenpunkte zur Verbindung angelegt werden sollen
    */
   async writeJourneyStates(basePath, journeys, countEntries, nspanel, createDetailDatapoints) {
-    var _a, _b;
     try {
       if (Array.isArray(journeys.journeys) && journeys.journeys.length > 0) {
         for (const [index, journey] of journeys.journeys.entries()) {
@@ -355,7 +352,7 @@ class JourneysRequest extends import_library.BaseClass {
             );
             await this.library.writedp(
               `${journeyPath}.ArrivalDelay`,
-              (_a = journey.legs[journey.legs.length - 1].arrivalDelay) != null ? _a : null,
+              journey.legs[journey.legs.length - 1].arrivalDelay ?? null,
               {
                 _id: "nicht_definieren",
                 type: "state",
@@ -423,7 +420,7 @@ class JourneysRequest extends import_library.BaseClass {
             );
             await this.library.writedp(
               `${journeyPath}.DepartureDelay`,
-              (_b = journey.legs[0].departureDelay) != null ? _b : null,
+              journey.legs[0].departureDelay ?? null,
               {
                 _id: "nicht_definieren",
                 type: "state",
@@ -504,14 +501,13 @@ class JourneysRequest extends import_library.BaseClass {
    * @param legs     Teilstrecken/Legs der Verbindung
    */
   async writeLegStates(basePath, legs) {
-    var _a, _b, _c, _d;
     try {
       if (Array.isArray(legs) && legs.length > 0) {
         for (const [index, leg] of legs.entries()) {
           const legPath = `${basePath}.Leg_${`00${index}`.slice(-2)}`;
           const description = leg.walking === true ? this.library.translate("journey_walking") : this.library.translate("journey_leg");
-          const stationFrom = ((_a = leg.origin) == null ? void 0 : _a.name) || "unknown_station";
-          const stationTo = ((_b = leg.destination) == null ? void 0 : _b.name) || "unknown_station";
+          const stationFrom = leg.origin?.name || "unknown_station";
+          const stationTo = leg.destination?.name || "unknown_station";
           const name = leg.walking ? this.library.translate("journey_change") : this.library.translate("journey_leg_FromTo", stationFrom, stationTo);
           const [arrivalDelayed, arrivalOnTime] = await this.library.getDelayStatus(leg.arrivalDelay, 0);
           const [departureDelayed, departureOnTime] = await this.library.getDelayStatus(
@@ -568,7 +564,7 @@ class JourneysRequest extends import_library.BaseClass {
               },
               native: {}
             });
-            await this.library.writedp(`${legPath}.ArrivalDelay`, (_c = leg.arrivalDelay) != null ? _c : null, {
+            await this.library.writedp(`${legPath}.ArrivalDelay`, leg.arrivalDelay ?? null, {
               _id: "nicht_definieren",
               type: "state",
               common: {
@@ -628,7 +624,7 @@ class JourneysRequest extends import_library.BaseClass {
               },
               native: {}
             });
-            await this.library.writedp(`${legPath}.DepartureDelay`, (_d = leg.departureDelay) != null ? _d : null, {
+            await this.library.writedp(`${legPath}.DepartureDelay`, leg.departureDelay ?? null, {
               _id: "nicht_definieren",
               type: "state",
               common: {
@@ -749,10 +745,9 @@ class JourneysRequest extends import_library.BaseClass {
    * @param from      true = Startstation, false = Zielstation
    */
   async writeStationLegData(legPath, leg, from) {
-    var _a, _b, _c, _d, _e, _f;
     try {
-      const stationFrom = ((_a = leg.origin) == null ? void 0 : _a.name) || this.library.translate("unknown_station");
-      const stationTo = ((_b = leg.destination) == null ? void 0 : _b.name) || this.library.translate("unknown_station");
+      const stationFrom = leg.origin?.name || this.library.translate("unknown_station");
+      const stationTo = leg.destination?.name || this.library.translate("unknown_station");
       const Path = `${legPath}.${from ? "StationFrom" : "StationTo"}`;
       await this.library.writedp(Path, void 0, {
         _id: "nicht_definieren",
@@ -787,7 +782,7 @@ class JourneysRequest extends import_library.BaseClass {
         },
         native: {}
       });
-      await this.library.writedp(`${Path}.Type`, from ? (_c = leg.origin) == null ? void 0 : _c.type : (_d = leg.destination) == null ? void 0 : _d.type, {
+      await this.library.writedp(`${Path}.Type`, from ? leg.origin?.type : leg.destination?.type, {
         _id: "nicht_definieren",
         type: "state",
         common: {
@@ -799,7 +794,7 @@ class JourneysRequest extends import_library.BaseClass {
         },
         native: {}
       });
-      await this.library.writedp(`${Path}.ID`, from ? (_e = leg.origin) == null ? void 0 : _e.id : (_f = leg.destination) == null ? void 0 : _f.id, {
+      await this.library.writedp(`${Path}.ID`, from ? leg.origin?.id : leg.destination?.id, {
         _id: "nicht_definieren",
         type: "state",
         common: {
@@ -850,7 +845,6 @@ class JourneysRequest extends import_library.BaseClass {
    * @param leg       Die Teilstrecke/Leg, aus der die Linieninformationen entnommen werden
    */
   async writeLineLegData(legPath, leg) {
-    var _a;
     try {
       if (leg.line) {
         const linePath = `${legPath}.Line`;
@@ -911,7 +905,7 @@ class JourneysRequest extends import_library.BaseClass {
           },
           native: {}
         });
-        await this.library.writedp(`${linePath}.Operator`, (_a = leg.line.operator) == null ? void 0 : _a.name, {
+        await this.library.writedp(`${linePath}.Operator`, leg.line.operator?.name, {
           _id: "nicht_definieren",
           type: "state",
           common: {

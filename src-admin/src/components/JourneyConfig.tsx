@@ -20,6 +20,7 @@ import {
 import React, { useState } from 'react';
 import { defaultProducts, getProductsForProfile, type Products } from './Products';
 import ProductSelector from './ProductSelector';
+import RemoveDataPointsDialog, { type OptionalBranch } from './RemoveDataPointsDialog';
 import StationSearch from './StationSearch';
 
 // Auswahlwerte für „Anzahl Umstiege": -1 = Backend entscheidet (unbegrenzt), 0 = nur Direktverbindungen
@@ -40,6 +41,8 @@ interface Journey {
     client_profile?: string;
     nspanel?: boolean;
     createDetailDatapoints?: boolean;
+    removeDetailDatapoints?: boolean;
+    removeNspanelDatapoints?: boolean;
 }
 
 interface JourneyConfigProps {
@@ -52,6 +55,7 @@ interface JourneyConfigProps {
 }
 
 const JourneyConfig: React.FC<JourneyConfigProps> = ({ journey, onUpdate, oContext, alive, serviceType, profile }) => {
+    const [pendingBranch, setPendingBranch] = useState<OptionalBranch | null>(null);
     const [showFromSearch, setShowFromSearch] = useState(false);
     const [showToSearch, setShowToSearch] = useState(false);
     const profileProducts = getProductsForProfile(serviceType ?? '', profile ?? '');
@@ -68,16 +72,40 @@ const JourneyConfig: React.FC<JourneyConfigProps> = ({ journey, onUpdate, oConte
         }
     };
 
+    // Einschalten geht ohne Rückfrage. Ausschalten fragt, ob die angelegten Datenpunkte entfernt
+    // werden dürfen: Der Adapter räumt beim nächsten Start nur auf, wozu der Nutzer hier Ja sagt.
     const handleNsPanelChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
-        if (journey && onUpdate) {
-            onUpdate(journey.id, { nspanel: event.target.checked });
+        if (!journey || !onUpdate) {
+            return;
         }
+        if (event.target.checked) {
+            onUpdate(journey.id, { nspanel: true });
+            return;
+        }
+        setPendingBranch('nspanel');
     };
 
     const handleCreateDetailDatapointsChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
-        if (journey && onUpdate) {
-            onUpdate(journey.id, { createDetailDatapoints: event.target.checked });
+        if (!journey || !onUpdate) {
+            return;
         }
+        if (event.target.checked) {
+            onUpdate(journey.id, { createDetailDatapoints: true });
+            return;
+        }
+        setPendingBranch('detail');
+    };
+
+    const handleRemoveDecision = (remove: boolean): void => {
+        if (journey && onUpdate && pendingBranch) {
+            onUpdate(
+                journey.id,
+                pendingBranch === 'detail'
+                    ? { createDetailDatapoints: false, removeDetailDatapoints: remove }
+                    : { nspanel: false, removeNspanelDatapoints: remove },
+            );
+        }
+        setPendingBranch(null);
     };
 
     const handleNumResultsChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
@@ -368,6 +396,11 @@ const JourneyConfig: React.FC<JourneyConfigProps> = ({ journey, onUpdate, oConte
                     />
                 </Dialog>
             )}
+
+            <RemoveDataPointsDialog
+                branch={pendingBranch}
+                onClose={handleRemoveDecision}
+            />
         </>
     );
 };

@@ -518,36 +518,26 @@ export class Library extends BaseClass {
     }
 
     /**
-     * Bereinigt den Objektbaum durch Löschen von Datenpunkten, die nicht mehr benötigt werden.
+     * Löscht einen Datenpunkt mit allem darunter — Objekte UND States — und vergisst ihn in der
+     * internen Datenbank.
      *
-     * Diese Methode durchläuft die State-Datenbank und entfernt Datenpunkte basierend auf Filter- und Hold-Kriterien.
-     * Datenpunkte, die den Filter nicht erfüllen oder in der Hold-Liste enthalten sind, werden beibehalten.
-     * Alle anderen werden aus der Datenbank entfernt und rekursiv aus ioBroker gelöscht.
+     * `delObject` mit `recursive: true` nimmt die States der gelöschten Objekte mit. Würden nur
+     * die Objekte verschwinden, blieben States ohne Objekt zurück: Die findet der Adapter selbst
+     * nicht wieder, weil `getStates()` die Objektsicht abfragt, und die Health-Prüfung des Admins
+     * meldet sie dauerhaft. Der Eintrag muss zusätzlich aus `stateDataBase` verschwinden, sonst
+     * hält ihn der nächste Poll für bekannt und schreibt seinen Wert ohne Objekt neu.
      *
-     * @param hold Array von Datenpunkt-Präfixen, die beibehalten werden sollen (nicht gelöscht)
-     * @param filter Array von Datenpunkt-Präfixen zum Filtern oder null für alle Datenpunkte
-     * @param deep Anzahl der Pfadsegmente, die für das Löschen berücksichtigt werden sollen
+     * @param id Vollständige Datenpunkt-ID (mit Namensraum).
      * @returns Promise<void>
      */
-    async cleanUpTree(hold: string[], filter: string[] | null, deep: number): Promise<void> {
-        let del = [];
-        for (const dp in this.stateDataBase) {
-            if (filter && filter.filter(a => dp.startsWith(a) || a.startsWith(dp)).length == 0) {
-                continue;
+    async deleteNode(id: string): Promise<void> {
+        await this.adapter.delObjectAsync(id, { recursive: true });
+        for (const key of Object.keys(this.stateDataBase)) {
+            if (key === id || key.startsWith(`${id}.`)) {
+                delete this.stateDataBase[key];
             }
-            if (hold.filter(a => dp.startsWith(a) || a.startsWith(dp)).length > 0) {
-                continue;
-            }
-            delete this.stateDataBase[dp];
-            del.push(dp.split('.').slice(0, deep).join('.'));
         }
-        del = del.filter((item, pos, arr) => {
-            return arr.indexOf(item) == pos;
-        });
-        for (const a of del) {
-            await this.adapter.delObjectAsync(a, { recursive: true });
-            this.log.debug(`Clean up tree delete: ${a}`);
-        }
+        this.log.debug(`Deleted node with everything below it: ${id}`);
     }
 
     /**
@@ -865,7 +855,14 @@ export class Library extends BaseClass {
                     }
                     if (state.ts < cutoff) {
                         if (del) {
-                            await this.cleanUpTree([], [id], -1);
+                            // Genau diesen Datenpunkt entfernen — nicht seinen Elternkanal. Bis hier
+                            // lief das über `cleanUpTree([], [id], -1)`: Das `slice(0, deep)` mit
+                            // deep = -1 schnitt das letzte Segment ab, gelöscht worden wäre also
+                            // rekursiv der Kanal ÜBER dem State — und über den Filtervergleich
+                            // `a.startsWith(dp)` sogar dessen Eltern bis zum Namensraum. Erreichbar
+                            // war der Zweig nie, weil alle Aufrufe von garbageColleting auf
+                            // del = false stehen.
+                            await this.deleteNode(id);
                             continue;
                         }
                         let newVal: -1 | '' | '{}' | '[]' | false | null | undefined;

@@ -64,6 +64,11 @@ export class StationRequest extends BaseClass {
      */
     public async writeStationData(basePath: string, stationData: Hafas.Station | Hafas.Stop): Promise<void> {
         try {
+            // Stichzeitpunkt VOR dem Schreiben, wie in departure.ts und journeys.ts (#87): Dauert
+            // das Schreiben laenger als der GC-Offset von 2000 ms (langsames Backend, viele
+            // `stops`), stuft ein Vergleich gegen die Uhrzeit zum GC-Zeitpunkt die zuerst
+            // geschriebenen States als veraltet ein und neutralisiert sie wieder.
+            const pollStart = Date.now();
             await this.library.writedp(`${basePath}.json`, JSON.stringify(stationData), {
                 _id: 'nicht_definieren',
                 type: 'state',
@@ -85,7 +90,7 @@ export class StationRequest extends BaseClass {
                 await this.library.writeFromJson(`${basePath}`, 'station.stops', genericStateObjects, stopState, true);
             }
             // Vor dem Schreiben alte States löschen
-            await this.library.garbageColleting(`${basePath}.`, 2000);
+            await this.library.garbageColleting(`${basePath}.`, 2000, false, pollStart);
         } catch (err) {
             this.log.error(`Error writing station data: ${(err as Error).message}`);
         }

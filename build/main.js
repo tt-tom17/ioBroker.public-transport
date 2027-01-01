@@ -43,8 +43,10 @@ var import_motisService = require("./lib/class/motisService");
 var import_openBoardsService = require("./lib/class/openBoardsService");
 var import_station = require("./lib/class/station");
 var import_library = require("./lib/tools/library");
+var import_obsoleteTrees = require("./lib/tools/obsoleteTrees");
 const OBJECTS_WARN_LIMIT_MIN = 5e3;
 const NEARBY_DEFAULT_RADIUS = 1e3;
+const OBJECT_TYPES_BELOW_AN_ENTRY = ["state", "channel", "folder", "device"];
 const NEARBY_DEFAULT_RESULTS = 20;
 class PublicTransport extends utils.Adapter {
   library;
@@ -142,7 +144,7 @@ class PublicTransport extends utils.Adapter {
     const stateId = `system.adapter.${this.namespace}.objectsWarnLimit`;
     try {
       const current = await this.getForeignStateAsync(stateId);
-      if ((current == null ? void 0 : current.val) !== warnLimit) {
+      if (current?.val !== warnLimit) {
         await this.setForeignStateAsync(stateId, warnLimit, true);
         this.log.debug(`objectsWarnLimit applied to ${stateId}: ${warnLimit}`);
       }
@@ -150,9 +152,92 @@ class PublicTransport extends utils.Adapter {
       this.log.warn(`Could not apply objectsWarnLimit. Error message: ${error.message}`);
     }
   }
+  /**
+   * Entfernt die Objekt-Bäume der ausgeschalteten Zusatz-Schalter („Detail-Datenpunkte anlegen",
+   * „Channel für NSPanel") je Station und Verbindung.
+   *
+   * Läuft einmal beim Start und nicht bei jedem Poll: Die Schalter ändern sich nur über die
+   * Konfiguration, und die startet die Instanz ohnehin neu. Gelöscht wird mit
+   * `delForeignObject(…, { recursive: true })` — das nimmt die States der Objekte mit. Würden
+   * nur die Objekte verschwinden (z.B. per Muster auf der Konsole), blieben States ohne Objekt
+   * zurück: Die findet der Adapter selbst nicht wieder, weil `getStates()` die Objektsicht
+   * abfragt, und die Health-Prüfung des Admins meldet sie dauerhaft.
+   *
+   * Deaktivierte Einträge (`enabled === false`) bleiben unangetastet — deren Datenpunkte setzt
+   * der Adapter bewusst nur auf Neutralwerte, statt sie zu entfernen.
+   *
+   * @returns Promise<void>
+   */
+  async removeDisabledOptionalTrees() {
+    const entries = [];
+    for (const station of this.config.stationConfig ?? []) {
+      if (!station.id || station.enabled === false) {
+        continue;
+      }
+      entries.push({
+        base: (0, import_obsoleteTrees.optionalTreeBase)(this.namespace, "station", station.id, (id) => this.library.cleandp(id)),
+        kind: "station",
+        detail: station.createDetailDatapoints === true,
+        nspanel: station.nspanel === true,
+        removeDetail: station.removeDetailDatapoints === true,
+        removeNspanel: station.removeNspanelDatapoints === true
+      });
+    }
+    for (const journey of this.config.journeyConfig ?? []) {
+      if (!journey.id || journey.enabled === false) {
+        continue;
+      }
+      entries.push({
+        base: (0, import_obsoleteTrees.optionalTreeBase)(this.namespace, "journey", journey.id, (id) => this.library.cleandp(id)),
+        kind: "journey",
+        detail: journey.createDetailDatapoints === true,
+        nspanel: journey.nspanel === true,
+        removeDetail: journey.removeDetailDatapoints === true,
+        removeNspanel: journey.removeNspanelDatapoints === true
+      });
+    }
+    for (const entry of entries) {
+      if ((entry.detail || !entry.removeDetail) && (entry.nspanel || !entry.removeNspanel)) {
+        continue;
+      }
+      const ids = /* @__PURE__ */ new Set();
+      let readFailed = false;
+      for (const type of OBJECT_TYPES_BELOW_AN_ENTRY) {
+        try {
+          const objects = await this.getForeignObjectsAsync(`${entry.base}.*`, type);
+          for (const id of Object.keys(objects)) {
+            ids.add(id);
+          }
+        } catch (err) {
+          this.log.warn(`Could not read the ${type} objects below ${entry.base}: ${err.message}`);
+          readFailed = true;
+        }
+      }
+      if (readFailed) {
+        continue;
+      }
+      const obsolete = (0, import_obsoleteTrees.obsoleteOptionalIds)([...ids], entry);
+      if (!obsolete.length) {
+        continue;
+      }
+      let removed = 0;
+      for (const id of obsolete) {
+        try {
+          await this.delForeignObjectAsync(id, { recursive: true });
+          removed++;
+        } catch (err) {
+          this.log.warn(`Could not remove ${id}: ${err.message}`);
+        }
+      }
+      const switchedOff = [!entry.detail ? "detail data points" : "", !entry.nspanel ? "NSPanel channel" : ""].filter((text) => text).join(" and ");
+      this.log.info(
+        `Removed ${removed} obsolete data point group(s) below ${entry.base} (${switchedOff} switched off)`
+      );
+    }
+  }
   async onReady() {
-    var _a;
     await this.library.init();
+    await this.removeDisabledOptionalTrees();
     const states = await this.getStatesAsync("*");
     await this.library.initStates(states);
     await this.applyObjectsWarnLimit();
@@ -219,7 +304,7 @@ class PublicTransport extends utils.Adapter {
       this.log.error(`Query for departures failed. Error message: ${err.message}`);
     }
     if (!this.getActiveService().supportsJourneys()) {
-      const configuredJourneys = ((_a = this.config.journeyConfig) != null ? _a : []).filter((journey) => journey.enabled).length;
+      const configuredJourneys = (this.config.journeyConfig ?? []).filter((journey) => journey.enabled).length;
       if (configuredJourneys > 0) {
         this.log.warn(
           `The selected service provides departure boards only - ${configuredJourneys} configured journey(s) will not be queried. Please select another service for journeys.`
@@ -244,12 +329,11 @@ class PublicTransport extends utils.Adapter {
    * @param callback Function to be called when unload is complete
    */
   onUnload(callback) {
-    var _a, _b, _c;
     try {
       this.unload = true;
-      (_a = this.departurePolling) == null ? void 0 : _a.stop();
-      (_b = this.journeyPolling) == null ? void 0 : _b.stop();
-      (_c = this.library) == null ? void 0 : _c.destroy();
+      this.departurePolling?.stop();
+      this.journeyPolling?.stop();
+      this.library?.destroy();
       callback();
     } catch {
       callback();
@@ -288,11 +372,10 @@ class PublicTransport extends utils.Adapter {
    * @param location Ein Treffer aus `getLocations()` oder `getNearby()`
    */
   formatLocationForUi(location) {
-    var _a, _b, _c, _d;
     const asStop = location;
     const asLocation = location;
-    const latitude = (_b = (_a = asStop.location) == null ? void 0 : _a.latitude) != null ? _b : asLocation.latitude;
-    const longitude = (_d = (_c = asStop.location) == null ? void 0 : _c.longitude) != null ? _d : asLocation.longitude;
+    const latitude = asStop.location?.latitude ?? asLocation.latitude;
+    const longitude = asStop.location?.longitude ?? asLocation.longitude;
     return {
       id: location.id,
       name: location.name,
@@ -305,7 +388,6 @@ class PublicTransport extends utils.Adapter {
     };
   }
   async onMessage(obj) {
-    var _a, _b;
     if (typeof obj !== "object" || !obj.command) {
       return;
     }
@@ -313,7 +395,7 @@ class PublicTransport extends utils.Adapter {
       let value = null;
       try {
         const state = await this.getForeignStateAsync(`system.adapter.${this.namespace}.objectsWarnLimit`);
-        value = typeof (state == null ? void 0 : state.val) === "number" ? state.val : null;
+        value = typeof state?.val === "number" ? state.val : null;
       } catch (error) {
         this.log.warn(`Could not read objectsWarnLimit. Error message: ${error.message}`);
       }
@@ -326,8 +408,8 @@ class PublicTransport extends utils.Adapter {
       let coords = null;
       try {
         const config = await this.getForeignObjectAsync("system.config");
-        const latitude = Number((_a = config == null ? void 0 : config.common) == null ? void 0 : _a.latitude);
-        const longitude = Number((_b = config == null ? void 0 : config.common) == null ? void 0 : _b.longitude);
+        const latitude = Number(config?.common?.latitude);
+        const longitude = Number(config?.common?.longitude);
         if (Number.isFinite(latitude) && Number.isFinite(longitude) && (latitude !== 0 || longitude !== 0)) {
           coords = { latitude, longitude };
         }

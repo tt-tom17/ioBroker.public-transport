@@ -56,10 +56,9 @@ class PollingManager extends import_library.BaseClass {
    * @param entryMsg Der Übersetzungsschlüssel für jeden Eintrag
    */
   logConfigs(configs, countMsg, entryMsg) {
-    var _a;
     this.log.info(countMsg(configs.length));
     for (const config of configs) {
-      this.log.info2(entryMsg(config.customName || config.name || "", (_a = config.id) != null ? _a : ""));
+      this.log.info2(entryMsg(config.customName || config.name || "", config.id ?? ""));
     }
   }
   /**

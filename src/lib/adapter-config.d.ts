@@ -43,6 +43,15 @@ declare global {
 			client_profile: string;
 			nspanel?: boolean;
 			createDetailDatapoints?: boolean;
+			/**
+			 * Antwort des Nutzers auf die Rückfrage beim Ausschalten von `createDetailDatapoints`:
+			 * true = die angelegten Datenpunkte dürfen entfernt werden. Fehlt der Wert, bleiben sie
+			 * stehen — an einem Datenpunkt können history-Aufzeichnungen, Raum- und
+			 * Gewerkszuordnungen, Aliase und Verweise aus Skripten oder Vis hängen.
+			 */
+			removeDetailDatapoints?: boolean;
+			/** Dasselbe für den NSPanel-Zweig (`nspanel`). */
+			removeNspanelDatapoints?: boolean;
 		}
 
 		interface Products {
@@ -79,6 +88,15 @@ declare global {
 			bike?: boolean;
 			nspanel?: boolean;
 			createDetailDatapoints?: boolean;
+			/**
+			 * Antwort des Nutzers auf die Rückfrage beim Ausschalten von `createDetailDatapoints`:
+			 * true = die angelegten Datenpunkte dürfen entfernt werden. Fehlt der Wert, bleiben sie
+			 * stehen — an einem Datenpunkt können history-Aufzeichnungen, Raum- und
+			 * Gewerkszuordnungen, Aliase und Verweise aus Skripten oder Vis hängen.
+			 */
+			removeDetailDatapoints?: boolean;
+			/** Dasselbe für den NSPanel-Zweig (`nspanel`). */
+			removeNspanelDatapoints?: boolean;
 		}
 	}
 }

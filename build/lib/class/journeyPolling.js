@@ -59,10 +59,9 @@ class JourneyPolling extends import_pollingManager.PollingManager {
    * @returns Die Optionen für die Abfrage
    */
   createJourneyOptions(config) {
-    var _a, _b;
     const options = {
-      results: (_a = config.numResults) != null ? _a : 5,
-      stopovers: (_b = config.stopovers) != null ? _b : false
+      results: config.numResults ?? 5,
+      stopovers: config.stopovers ?? false
     };
     if (config.departure) {
       options.departure = new Date(config.departure);
@@ -115,20 +114,19 @@ class JourneyPolling extends import_pollingManager.PollingManager {
    * @returns true wenn erfolgreich, false sonst
    */
   async queryConfig(config, service) {
-    var _a, _b, _c, _d;
     if (!config.fromStationId || !config.toStationId) {
       this.log.warn("No start or destination station provided");
       return false;
     }
     const options = this.createJourneyOptions(config);
     const products = config.products ? Object.fromEntries(Object.entries(config.products).map(([k, v]) => [(0, import_library.camelToKebab)(k), v])) : void 0;
-    const countEntries = (_a = config.numResults) != null ? _a : 5;
-    const client_profile = (_b = config.client_profile) != null ? _b : void 0;
+    const countEntries = config.numResults ?? 5;
+    const client_profile = config.client_profile ?? void 0;
     this.log.debug(`Journey query parameters:
              id: ${config.id},
              fromId: ${config.fromStationId},
              toId: ${config.toStationId},
-             service: ${(_d = (_c = service.constructor) == null ? void 0 : _c.name) != null ? _d : "unknown"},
+             service: ${service.constructor?.name ?? "unknown"},
              option: ${JSON.stringify(options)},
              countEntires: ${countEntries},
              products: ${JSON.stringify(products)},
