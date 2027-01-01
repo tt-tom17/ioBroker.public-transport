@@ -20,7 +20,7 @@
     "node": ">= 22"
   },
   "dependencies": {
-    "@iobroker/adapter-core": "^3.4.3",
+    "@iobroker/adapter-core": "^3.5.0",
     "@motis-project/motis-fptf-client": "^6.6.1",
     "fast-xml-parser": "^5.12.1",
     "hafas-client": "^6.3.6"
